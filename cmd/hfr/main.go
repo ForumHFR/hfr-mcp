@@ -22,7 +22,10 @@ Commands:
   reply    <cat> <post> <content|--file path> [--notify on|off]  Post a reply
   edit     <cat> <post> <numreponse> <content|--file path>  Edit a post
   quote    <cat> <post> <numreponse>          Get quote BBCode
-  mp       <dest> <subject> <content>         Send a private message
+  mp       <dest> <subject> <content>         Send a new private message
+  mp list  [page]                             List private conversations
+  mp read  <post> [page|last]                 Read a conversation (default: last page; marks it read)
+  mp reply <post> <content|--file path>       Reply in a conversation
   whoami                                      Show the currently logged-in account
   version                                     Show version
 
@@ -221,7 +224,7 @@ func cmdRead(client *hfr.Client, args []string) {
 	out := openOutput(outFile)
 	defer closeOutput(out, outFile)
 
-	_, _ = fmt.Fprintf(out, "Topic cat=%d post=%d page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
+	_, _ = fmt.Fprintf(out, "Topic cat=%s post=%d page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
 	for _, p := range topic.Posts {
 		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, strings.TrimSpace(p.Content))
 	}
@@ -256,7 +259,7 @@ func cmdPrint(client *hfr.Client, args []string) {
 	out := openOutput(outFile)
 	defer closeOutput(out, outFile)
 
-	_, _ = fmt.Fprintf(out, "Topic cat=%d post=%d print_page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
+	_, _ = fmt.Fprintf(out, "Topic cat=%s post=%d print_page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
 	for _, p := range topic.Posts {
 		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, strings.TrimSpace(p.Content))
 	}
@@ -397,8 +400,21 @@ func cmdQuote(client *hfr.Client, args []string) {
 }
 
 func cmdMP(client *hfr.Client, args []string, expect string) {
+	if len(args) > 0 {
+		switch args[0] {
+		case "list":
+			cmdMPList(client, args[1:])
+			return
+		case "read":
+			cmdMPRead(client, args[1:])
+			return
+		case "reply":
+			cmdMPReply(client, args[1:], expect)
+			return
+		}
+	}
 	if len(args) < 3 {
-		die("usage: hfr mp <dest> <subject> <content>")
+		die("usage: hfr mp <dest> <subject> <content>, or hfr mp list|read|reply")
 	}
 	dest := args[0]
 	subject := args[1]
@@ -408,6 +424,46 @@ func cmdMP(client *hfr.Client, args []string, expect string) {
 		die("mp failed: %v", err)
 	}
 	fmt.Printf("MP sent (as %s / userId %s).\n", id.Pseudo, id.UserID)
+}
+
+func cmdMPList(client *hfr.Client, args []string) {
+	page := 1
+	if len(args) >= 1 {
+		page = mustInt(args[0], "page")
+	}
+	list, err := client.ListMPs(page)
+	if err != nil {
+		die("mp list failed: %v", err)
+	}
+	fmt.Print(list)
+}
+
+func cmdMPRead(client *hfr.Client, args []string) {
+	if len(args) < 1 {
+		die("usage: hfr mp read <post> [page|last]")
+	}
+	post := mustInt(args[0], "post")
+	page := 0
+	if len(args) >= 2 && args[1] != "last" {
+		page = mustInt(args[1], "page")
+	}
+	mp, err := client.ReadMP(post, page)
+	if err != nil {
+		die("mp read failed: %v", err)
+	}
+	fmt.Print(hfr.FormatMP(mp))
+}
+
+func cmdMPReply(client *hfr.Client, args []string, expect string) {
+	if len(args) < 2 {
+		die("usage: hfr mp reply <post> <content|--file path>")
+	}
+	post := mustInt(args[0], "post")
+	id, err := client.ReplyMP(post, readContent(args[1:]), expect)
+	if err != nil {
+		die("mp reply failed: %v", err)
+	}
+	fmt.Printf("Reply sent in MP %d (as %s / userId %s).\n", post, id.Pseudo, id.UserID)
 }
 
 func mustInt(s, name string) int {

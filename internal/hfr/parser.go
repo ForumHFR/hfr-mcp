@@ -150,13 +150,29 @@ func parseEditPage(doc *goquery.Document) EditInfo {
 // messages may lead to other topics, and the hidden "page" field of the reply
 // form is the next page.
 func parseTotalPages(doc *goquery.Document) int {
+	return maxPage(doc.Find("tr.fondForum2PagesHaut"))
+}
+
+// maxPage returns the highest page number of a pagination row. HFR hides some
+// of the links in spans.
+func maxPage(row *goquery.Selection) int {
 	max := 1
-	doc.Find("tr.fondForum2PagesHaut div.left").First().Find("a, b").Each(func(_ int, s *goquery.Selection) {
+	row.Find("div.left").First().Find("a, b, span").Each(func(_ int, s *goquery.Selection) {
 		if n, err := strconv.Atoi(strings.TrimSpace(s.Text())); err == nil && n > max {
 			max = n
 		}
 	})
 	return max
+}
+
+// noticeSuffix returns the message HFR shows instead of the expected page, ready
+// to be appended to an error, or "".
+func noticeSuffix(doc *goquery.Document) string {
+	notice, _, _ := strings.Cut(doc.Find("div.hop").First().Text(), "Retour à la page")
+	if notice = strings.Join(strings.Fields(notice), " "); notice == "" {
+		return ""
+	}
+	return ": " + notice
 }
 
 // parseListTotalPages extracts page count from a category listing (liste_sujet-N.htm links)
@@ -189,74 +205,112 @@ func parseTopicList(doc *goquery.Document) []TopicListItem {
 	var topics []TopicListItem
 
 	doc.Find("tr.sujet").Each(func(i int, row *goquery.Selection) {
-		item := TopicListItem{}
-		item.Sticky = row.HasClass("ligne_sticky")
-
-		// Title + PostID from sujetCase3
-		titleLink := row.Find("td.sujetCase3 a.cCatTopic").First()
-		if titleLink.Length() == 0 {
-			return
-		}
-		item.Title = strings.TrimSpace(titleLink.Text())
-
-		// PostID from title attribute "Sujet n°XXXXX" or from URL
-		if titleAttr, exists := titleLink.Attr("title"); exists {
-			if strings.HasPrefix(titleAttr, "Sujet n") {
-				// "Sujet n°XXXXX" — extract digits after the last non-digit
-				numStr := ""
-				for j := len(titleAttr) - 1; j >= 0; j-- {
-					if titleAttr[j] >= '0' && titleAttr[j] <= '9' {
-						numStr = string(titleAttr[j]) + numStr
-					} else if numStr != "" {
-						break
-					}
-				}
-				item.PostID, _ = strconv.Atoi(numStr)
-			}
-		}
-
-		// Author from sujetCase6
-		item.Author = strings.TrimSpace(row.Find("td.sujetCase6").Text())
-
-		// Replies from sujetCase7
-		repliesStr := strings.TrimSpace(row.Find("td.sujetCase7").Text())
-		item.Replies, _ = strconv.Atoi(repliesStr)
-
-		// Views from sujetCase8
-		viewsStr := strings.TrimSpace(row.Find("td.sujetCase8").Text())
-		item.Views, _ = strconv.Atoi(viewsStr)
-
-		// Last page from sujetCase4 link text
-		lastPageStr := strings.TrimSpace(row.Find("td.sujetCase4 a").Text())
-		if lastPageStr != "" {
-			item.LastPage, _ = strconv.Atoi(lastPageStr)
-		} else {
-			item.LastPage = 1
-		}
-
-		// Last message from sujetCase9
-		lastCell := row.Find("td.sujetCase9 a")
-		if lastCell.Length() > 0 {
-			// Date is text before <b>, author is in <b>
-			item.LastAuthor = strings.TrimSpace(lastCell.Find("b").Text())
-			fullText := strings.TrimSpace(lastCell.Text())
-			// Remove author from end to get date
-			if item.LastAuthor != "" {
-				idx := strings.LastIndex(fullText, item.LastAuthor)
-				if idx > 0 {
-					item.LastDate = strings.TrimSpace(fullText[:idx])
-				}
-			}
-			// Clean up nbsp
-			item.LastDate = strings.ReplaceAll(item.LastDate, "\u00a0", " ")
-		}
-
-		if item.PostID > 0 {
+		if item := parseTopicRow(row); item.PostID > 0 {
 			topics = append(topics, item)
 		}
 	})
 
 	return topics
+}
+
+// parseTopicRow extracts one row of a listing. PostID is 0 if it holds no topic.
+func parseTopicRow(row *goquery.Selection) TopicListItem {
+	item := TopicListItem{}
+	item.Sticky = row.HasClass("ligne_sticky")
+
+	// Title + PostID from sujetCase3
+	titleLink := row.Find("td.sujetCase3 a.cCatTopic").First()
+	if titleLink.Length() == 0 {
+		return item
+	}
+	item.Title = strings.TrimSpace(titleLink.Text())
+
+	// PostID from title attribute "Sujet n°XXXXX" or from URL
+	if titleAttr, exists := titleLink.Attr("title"); exists {
+		if strings.HasPrefix(titleAttr, "Sujet n") {
+			// "Sujet n°XXXXX" — extract digits after the last non-digit
+			numStr := ""
+			for j := len(titleAttr) - 1; j >= 0; j-- {
+				if titleAttr[j] >= '0' && titleAttr[j] <= '9' {
+					numStr = string(titleAttr[j]) + numStr
+				} else if numStr != "" {
+					break
+				}
+			}
+			item.PostID, _ = strconv.Atoi(numStr)
+		}
+	}
+
+	// Author from sujetCase6
+	item.Author = strings.TrimSpace(row.Find("td.sujetCase6").Text())
+
+	// Replies from sujetCase7
+	repliesStr := strings.TrimSpace(row.Find("td.sujetCase7").Text())
+	item.Replies, _ = strconv.Atoi(repliesStr)
+
+	// Views from sujetCase8
+	viewsStr := strings.TrimSpace(row.Find("td.sujetCase8").Text())
+	item.Views, _ = strconv.Atoi(viewsStr)
+
+	// Last page from sujetCase4 link text
+	lastPageStr := strings.TrimSpace(row.Find("td.sujetCase4 a").Text())
+	if lastPageStr != "" {
+		item.LastPage, _ = strconv.Atoi(lastPageStr)
+	} else {
+		item.LastPage = 1
+	}
+
+	// Last message from sujetCase9
+	lastCell := row.Find("td.sujetCase9 a")
+	if lastCell.Length() > 0 {
+		// Date is text before <b>, author is in <b>
+		item.LastAuthor = strings.TrimSpace(lastCell.Find("b").Text())
+		fullText := strings.TrimSpace(lastCell.Text())
+		// Remove author from end to get date
+		if item.LastAuthor != "" {
+			idx := strings.LastIndex(fullText, item.LastAuthor)
+			if idx > 0 {
+				item.LastDate = strings.TrimSpace(fullText[:idx])
+			}
+		}
+		// Clean up nbsp
+		item.LastDate = strings.ReplaceAll(item.LastDate, "\u00a0", " ")
+	}
+
+	return item
+}
+
+// parseMPList extracts the conversations from an inbox page
+func parseMPList(doc *goquery.Document) []MPItem {
+	var items []MPItem
+	doc.Find("tr.sujet").Each(func(_ int, row *goquery.Selection) {
+		topic := parseTopicRow(row)
+		if topic.PostID == 0 {
+			return
+		}
+		item := MPItem{
+			PostID:     topic.PostID,
+			Subject:    topic.Title,
+			With:       topic.Author,
+			Replies:    topic.Replies,
+			LastPage:   topic.LastPage,
+			LastDate:   topic.LastDate,
+			LastAuthor: topic.LastAuthor,
+		}
+		if topic.Author == "Interlocuteurs multiples" {
+			item.Group = true
+			item.With = row.Find("td.sujetCase6 span").AttrOr("title", topic.Author)
+		}
+		// The icon tells whether this account has read the conversation. The
+		// "[non lu]" label is about the other members.
+		icon := row.Find("td.sujetCase1 img").AttrOr("src", "")
+		item.Unread = strings.HasSuffix(icon, "/closedbp.gif")
+		if _, names, ok := strings.Cut(row.Find("td.sujetCase3 span.red").AttrOr("title", ""), " lu par : "); ok {
+			item.UnreadBy = names
+		}
+		items = append(items, item)
+	})
+	return items
 }
 
 // parsePosts extracts posts from a topic page

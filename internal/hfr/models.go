@@ -10,8 +10,9 @@ type Post struct {
 
 // Topic holds metadata about a forum topic page
 type Topic struct {
-	Cat        int
+	Cat        string // a number, or "prive" for a private conversation
 	Post       int
+	Title      string
 	Page       int
 	TotalPages int
 	Posts      []Post
@@ -37,6 +38,27 @@ type TopicList struct {
 	Page       int
 	TotalPages int
 	Topics     []TopicListItem
+}
+
+// MPItem represents a private conversation in the inbox
+type MPItem struct {
+	PostID     int
+	Subject    string
+	With       string // the other party, or the members of a group (HFR cuts long lists)
+	Group      bool
+	Unread     bool   // by this account
+	UnreadBy   string // members who have not read it yet
+	Replies    int
+	LastPage   int
+	LastDate   string
+	LastAuthor string
+}
+
+// MPList holds one page of the inbox
+type MPList struct {
+	Page       int
+	TotalPages int
+	Items      []MPItem
 }
 
 // EditInfo holds info parsed from an edit page
