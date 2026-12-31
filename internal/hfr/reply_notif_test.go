@@ -18,7 +18,7 @@ func replyNotifyServer(t *testing.T, pseudo, userID, notifyName, notifyVal strin
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: pseudo, Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: userID, Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: userID, Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +153,7 @@ func TestReplyPreserveCookieDriftBlocked(t *testing.T) {
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		// Log in as xatelitte.
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: "xatelitte", Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: "1214571", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {
@@ -199,7 +199,7 @@ func TestReplyCookieDriftBlockedIdConstraint(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: "xatelitte", Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: "1214571", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {
@@ -242,7 +242,7 @@ func TestReplyFallsBackWhenFormGetFails(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: "xatelitte", Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: "1214571", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {
@@ -282,7 +282,7 @@ func TestReplyClientFieldsWinOverPreserved(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: "xatelitte", Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: "1214571", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {

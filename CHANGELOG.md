@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.1] - 2026-12-31
+
+### Features
+- The MCP server starts without credentials: reads are anonymous, the other tools return an error (#42).
+
+### Fixes
+- Page counts now come from the pagination row only (#34). When logged in, `hfr_read` with `page=0` returned page 2 instead of the last page on topics short enough to list every page; links to other topics could also inflate the total.
+- Print mode sees every print page, and `last=N` returns the newest N posts of the topic instead of the end of its first 1000.
+- A session HFR no longer accepts is renewed once, then the request is sent again; writes go through the account guard again first (#44). A first login that failed on the network is retried on the next call; one that HFR refused is not.
+- A topic page without any message is an error, not an empty topic (#44).
+- `hfr_whoami` asks HFR whether the session is still valid (#44) and shows the userId again; `id:` constraints work (#46).
+
+### Infrastructure
+- CI runs the tests.
+
 ## [1.3.0] - 2026-12-31
 
 ### Features

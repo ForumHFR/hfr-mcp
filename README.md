@@ -53,7 +53,9 @@ Ajouter dans `.mcp.json` a la racine du projet, ou globalement via `claude mcp a
 }
 ```
 
-Le login est lazy : la connexion a HFR ne se fait qu'au premier appel d'outil. La session persiste en memoire (cookie jar) pour toute la duree du process.
+Le login est lazy : la connexion a HFR ne se fait qu'au premier appel d'outil. La session persiste en memoire (cookie jar) pour toute la duree du process, et elle est renouvelee si HFR ne l'accepte plus.
+
+Sans identifiants, le serveur demarre en lecture seule : `hfr_read`, `hfr_topics` et `hfr_cats` marchent en anonyme, les autres outils renvoient une erreur. Une lecture anonyme ne touche pas aux drapeaux du compte.
 
 ### Authentification
 

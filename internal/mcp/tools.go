@@ -77,14 +77,11 @@ type Result struct {
 	Message string `json:"message"`
 }
 
-// LoginFunc is called before each tool to ensure the client is logged in
-type LoginFunc func() error
-
 // RegisterTools adds all HFR tools to the MCP server
 func RegisterTools(srv *mcp.Server, client *hfr.Client, login LoginFunc) {
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "hfr_read",
-		Description: "Lire un topic HFR. page defaut 1 si omis, page=0 pour la derniere page. page_from/page_to pour lire plusieurs pages en parallele (valeurs negatives = relatif a la fin, 0 = derniere). print=true pour le mode impression (~1000 posts/page, sans signatures). last=N pour garder les N derniers posts (print uniquement). output=chemin pour ecrire dans un fichier au lieu du contexte (utile pour les gros volumes).",
+		Description: "Lire un topic HFR. page defaut 1 si omis, page=0 pour la derniere page. page_from/page_to pour lire plusieurs pages en parallele (valeurs negatives = relatif a la fin, 0 = derniere). print=true pour le mode impression (~1000 posts/page, sans signatures). last=N pour garder les N derniers posts du topic, ou de la page si page est donne (print uniquement). output=chemin pour ecrire dans un fichier au lieu du contexte (utile pour les gros volumes).",
 	}, handleRead(client, login))
 
 	mcp.AddTool(srv, &mcp.Tool{
@@ -130,7 +127,7 @@ func RegisterTools(srv *mcp.Server, client *hfr.Client, login LoginFunc) {
 
 func handleRead(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[ReadInput, Result] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, input ReadInput) (*mcp.CallToolResult, Result, error) {
-		if err := login(); err != nil {
+		if err := loginForRead(login); err != nil {
 			return nil, Result{}, fmt.Errorf("login failed: %w", err)
 		}
 
@@ -138,6 +135,9 @@ func handleRead(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[ReadInpu
 		var err error
 
 		page := 1
+		if input.Print && input.Last > 0 {
+			page = 0 // the last N posts of the topic, not of its first page
+		}
 		if input.Page != nil {
 			page = *input.Page
 		}

@@ -14,7 +14,7 @@ func newTestClient(baseURL string) *Client {
 }
 
 // loginMux serves a minimal HFR login + profile. cookieUserID controls the
-// md_user_id cookie (primary userId source); pageUserID controls the user=NNNN
+// md_id cookie (primary userId source); pageUserID controls the user=NNNN
 // profile link in editprofil (fallback source). Either may be empty.
 func loginMux(t *testing.T, pseudo, cookieUserID, pageUserID string, hashOK bool) *httptest.Server {
 	t.Helper()
@@ -22,7 +22,7 @@ func loginMux(t *testing.T, pseudo, cookieUserID, pageUserID string, hashOK bool
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: pseudo, Path: "/"})
 		if cookieUserID != "" {
-			http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: cookieUserID, Path: "/"})
+			http.SetCookie(w, &http.Cookie{Name: "md_id", Value: cookieUserID, Path: "/"})
 		}
 		_, _ = w.Write([]byte("<html><body>ok</body></html>"))
 	})
@@ -57,7 +57,7 @@ func TestLoginResolvesIdentity(t *testing.T) {
 	}
 }
 
-// userId resolves from the md_user_id cookie alone (no profile link).
+// userId resolves from the md_id cookie alone (no profile link).
 func TestLoginUserIDFromCookie(t *testing.T) {
 	srv := loginMux(t, "xatelitte", "1214571", "", true)
 	defer srv.Close()

@@ -1,6 +1,7 @@
 package hfr
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/cookiejar"
@@ -12,7 +13,10 @@ import (
 	"github.com/PuerkitoBio/goquery"
 )
 
-const defaultBaseURL = "https://forum.hardware.fr"
+const (
+	defaultBaseURL = "https://forum.hardware.fr"
+	profilePath    = "/user/editprofil.php?config=hardwarefr.inc"
+)
 
 // Client handles all interactions with the HFR forum
 type Client struct {
@@ -20,12 +24,16 @@ type Client struct {
 	ua             string
 	pseudo         string
 	hashCheck      string
+	password       string // kept to renew a session HFR no longer accepts
 	authed         bool
+	session        int    // bumped by each successful login
+	refused        error  // set when HFR refused to renew the session
 	userID         string // resolved numeric HFR user id at login ("" if unknown)
 	expectedLogin  string // server-side expected account (HFR_EXPECT_LOGIN)
 	allowUnguarded bool   // HFR_ALLOW_UNGUARDED_WRITES opt-out
 	baseURL        string // injectable (tests); defaults to defaultBaseURL
-	// mu serializes login and the guarded write path (Login / authenticatedPost).
+	// mu serializes login and the guarded write path (Login / authenticatedPost),
+	// and guards the login state above, which a renewed session changes.
 	// checkIdentity is called by the holder of mu and must NOT lock it itself.
 	// Setters below are init-only (called before the server starts handling calls).
 	mu sync.Mutex
@@ -62,9 +70,18 @@ func (c *Client) GuardActive() bool { return c.expectedLogin != "" || !c.allowUn
 func (c *Client) Login(pseudo, password string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.login(pseudo, password)
+}
 
+// login does the work of Login. The caller holds c.mu.
+func (c *Client) login(pseudo, password string) error {
+	// Without the jar: HFR rejects a login that carries a dead session.
+	bare := &http.Client{Transport: c.http.Transport, Timeout: c.http.Timeout}
 	data := url.Values{"pseudo": {pseudo}, "password": {password}}
-	doc, err := c.doPost("/login_validation.php?config=hfr.inc", data)
+	doc, cookies, err := c.post(bare, "/login_validation.php?config=hfr.inc", data)
+	if errors.Is(err, ErrSessionExpired) {
+		return ErrInvalidCreds // the same notice, but no session was sent
+	}
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
@@ -72,17 +89,18 @@ func (c *Client) Login(pseudo, password string) error {
 		return ErrInvalidCreds
 	}
 
-	u, _ := url.Parse(c.baseURL)
 	found := false
-	for _, cookie := range c.http.Jar.Cookies(u) {
+	for _, cookie := range cookies {
 		if cookie.Name == "md_user" && cookie.Value == pseudo {
 			found = true
 			break
 		}
 	}
 	if !found {
-		return &HfrError{Code: "auth", Message: "login failed: md_user cookie not set"}
+		return ErrLoginRefused
 	}
+	u, _ := url.Parse(c.baseURL)
+	c.http.Jar.SetCookies(u, cookies)
 
 	hash, userID, err := c.fetchProfile()
 	if err != nil {
@@ -90,16 +108,45 @@ func (c *Client) Login(pseudo, password string) error {
 	}
 
 	c.pseudo = pseudo
+	c.password = password
 	c.hashCheck = hash
 	c.userID = userID
 	c.authed = true
+	c.session++
 	return nil
+}
+
+// renewSession logs in again after HFR rejected session number seen. It does
+// nothing if another call renewed it meanwhile.
+func (c *Client) renewSession(seen int) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.session != seen {
+		return nil
+	}
+	if !c.authed {
+		return ErrSessionExpired
+	}
+	return c.loginAgain()
+}
+
+// loginAgain renews the session, unless HFR already refused to. The caller
+// holds c.mu.
+func (c *Client) loginAgain() error {
+	if c.refused != nil {
+		return c.refused
+	}
+	err := c.login(c.pseudo, c.password)
+	if IsLoginRefusal(err) {
+		c.refused = err
+	}
+	return err
 }
 
 // fetchProfile loads the authenticated profile page and extracts the
 // anti-CSRF token and (best-effort) the numeric user id.
 func (c *Client) fetchProfile() (hash, userID string, err error) {
-	doc, err := c.doGet(c.baseURL + "/user/editprofil.php?config=hardwarefr.inc")
+	doc, err := c.get(c.baseURL + profilePath)
 	if err != nil {
 		return "", "", fmt.Errorf("profile fetch failed: %w", err)
 	}
@@ -115,7 +162,7 @@ func (c *Client) fetchProfile() (hash, userID string, err error) {
 func (c *Client) parseUserID(doc *goquery.Document) string {
 	u, _ := url.Parse(c.baseURL)
 	for _, ck := range c.http.Jar.Cookies(u) {
-		if ck.Name == "md_user_id" && ck.Value != "" {
+		if ck.Name == "md_id" && ck.Value != "" {
 			return ck.Value
 		}
 	}
@@ -170,8 +217,16 @@ func (c *Client) currentIdentity() (Identity, error) {
 	return Identity{Pseudo: pseudo, UserID: userID, Authenticated: true}, nil
 }
 
-// Whoami returns the account currently behind the session.
+// Whoami returns the account currently behind the session. The md_user cookie
+// only says who logged in, so it first loads a page that HFR serves to a valid
+// session only.
 func (c *Client) Whoami() (Identity, error) {
+	if err := c.ensureAuth(); err != nil {
+		return Identity{}, err
+	}
+	if _, err := c.doGet(c.baseURL + profilePath); err != nil {
+		return Identity{}, err
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.currentIdentity()
@@ -179,6 +234,8 @@ func (c *Client) Whoami() (Identity, error) {
 
 // ensureAuth checks that the client is authenticated
 func (c *Client) ensureAuth() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if !c.authed {
 		return ErrNotAuthenticated
 	}
@@ -186,9 +243,9 @@ func (c *Client) ensureAuth() error {
 }
 
 // baseFormData returns the common form fields for posting.
-// It reads c.pseudo/c.hashCheck without holding c.mu; this is safe because
-// they are written once at login, before any write call (lazy-login model).
 func (c *Client) baseFormData(cat string, content string) url.Values {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return url.Values{
 		"hash_check":   {c.hashCheck},
 		"cat":          {cat},
@@ -210,58 +267,70 @@ func (c *Client) baseFormData(cat string, content string) url.Values {
 	}
 }
 
-// doPost sends a POST request and returns the parsed document
-func (c *Client) doPost(endpoint string, data url.Values) (*goquery.Document, error) {
-	body := strings.NewReader(data.Encode())
-	req, err := http.NewRequest("POST", c.baseURL+endpoint, body)
+// post sends a form through client, returning the page and the cookies it set.
+func (c *Client) post(client *http.Client, endpoint string, data url.Values) (*goquery.Document, []*http.Cookie, error) {
+	req, err := http.NewRequest("POST", c.baseURL+endpoint, strings.NewReader(data.Encode()))
 	if err != nil {
-		return nil, fmt.Errorf("post request failed: %w", err)
+		return nil, nil, fmt.Errorf("post request failed: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", c.ua)
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("post request failed: %w", err)
-	}
-	defer resp.Body.Close() //nolint:errcheck
-
-	if err := checkStatus(resp); err != nil {
-		return nil, err
-	}
-
-	doc, err := goquery.NewDocumentFromReader(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("response parse failed: %w", err)
-	}
-
-	return doc, nil
+	return c.send(client, req)
 }
 
-// doGet sends a GET request and returns the parsed document
-func (c *Client) doGet(fullURL string) (*goquery.Document, error) {
+// doPost sends a POST request and returns the parsed document
+func (c *Client) doPost(endpoint string, data url.Values) (*goquery.Document, error) {
+	doc, _, err := c.post(c.http, endpoint, data)
+	return doc, err
+}
+
+// get sends a single GET request and returns the parsed document.
+func (c *Client) get(fullURL string) (*goquery.Document, error) {
 	req, err := http.NewRequest("GET", fullURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("get request failed: %w", err)
 	}
-	req.Header.Set("User-Agent", c.ua)
+	doc, _, err := c.send(c.http, req)
+	return doc, err
+}
 
-	resp, err := c.http.Do(req)
+// doGet is get, renewing the session once if HFR no longer accepts it. The
+// caller must not hold c.mu.
+func (c *Client) doGet(fullURL string) (*goquery.Document, error) {
+	c.mu.Lock()
+	seen := c.session
+	c.mu.Unlock()
+
+	doc, err := c.get(fullURL)
+	if !errors.Is(err, ErrSessionExpired) {
+		return doc, err
+	}
+	if err := c.renewSession(seen); err != nil {
+		return nil, fmt.Errorf("session renewal failed: %w", err)
+	}
+	return c.get(fullURL)
+}
+
+// send runs a request and parses the page, rejecting answers that hold none.
+func (c *Client) send(client *http.Client, req *http.Request) (*goquery.Document, []*http.Cookie, error) {
+	req.Header.Set("User-Agent", c.ua)
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("get request failed: %w", err)
+		return nil, nil, fmt.Errorf("%s request failed: %w", strings.ToLower(req.Method), err)
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
 	if err := checkStatus(resp); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-
 	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("response parse failed: %w", err)
+		return nil, nil, fmt.Errorf("response parse failed: %w", err)
 	}
-
-	return doc, nil
+	// HFR answers 200 to a dead session, with this notice instead of the page.
+	if strings.Contains(doc.Find("div.hop").Text(), "Identifiants invalides") {
+		return nil, nil, ErrSessionExpired
+	}
+	return doc, resp.Cookies(), nil
 }
 
 // checkStatus rejects responses that carry no forum page to parse.
@@ -282,10 +351,10 @@ func checkStatus(resp *http.Response) error {
 //
 // Concurrency assumption: the cookie jar is shared, and reads/pre-fetch GETs run
 // outside c.mu. The check+POST is only truly atomic against the jar if no other
-// goroutine mutates the session cookies in between. In practice this holds: login
-// runs once (sync.Once on the MCP server; single-threaded on the CLI) and HFR does
-// not re-issue md_user on read GETs, so the session identity is immutable for the
-// process lifetime — concurrent GETs cannot change who the POST authenticates as.
+// goroutine mutates the session cookies in between. In practice this holds: every
+// login, renewals included, runs under c.mu and for the same account, and HFR does
+// not re-issue md_user on read GETs — concurrent GETs cannot change who the POST
+// authenticates as.
 // Closing this structurally (pinning the verified cookies onto the POST, or
 // serializing jar access) is tracked as follow-up hardening of the #32 guard.
 func (c *Client) authenticatedPost(endpoint string, data url.Values, expect, errCode string) (Identity, error) {
@@ -299,6 +368,21 @@ func (c *Client) authenticatedPost(endpoint string, data url.Values, expect, err
 		return Identity{}, err
 	}
 	doc, err := c.doPost(endpoint, data)
+	if errors.Is(err, ErrSessionExpired) {
+		// HFR refused the session, so nothing was written: renew it, check the
+		// account again, and send once more with the new token.
+		if err := c.loginAgain(); err != nil {
+			return Identity{}, fmt.Errorf("session renewal failed: %w", err)
+		}
+		if id, err = c.currentIdentity(); err != nil {
+			return Identity{}, err
+		}
+		if err := c.checkIdentity(id, expect); err != nil {
+			return Identity{}, err
+		}
+		data.Set("hash_check", c.hashCheck)
+		doc, err = c.doPost(endpoint, data)
+	}
 	if err != nil {
 		return Identity{}, err
 	}

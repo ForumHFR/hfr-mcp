@@ -105,7 +105,7 @@ func notifyModeServer(t *testing.T, emailllHTML string, gotPost *url.Values, pos
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login_validation.php", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: "xatelitte", Path: "/"})
-		http.SetCookie(w, &http.Cookie{Name: "md_user_id", Value: "1214571", Path: "/"})
+		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
 		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/user/editprofil.php", func(w http.ResponseWriter, r *http.Request) {

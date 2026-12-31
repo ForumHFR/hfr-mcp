@@ -87,7 +87,7 @@ loop:
 
 	if auth {
 		if cfg.Login == "" || cfg.Passwd == "" {
-			die("credentials required: set login/passwd in hfr.conf or ~/.config/hfr/config, or HFR_LOGIN/HFR_PASSWD env vars")
+			die("%v", hfr.ErrNoCredentials)
 		}
 		if err := client.Login(cfg.Login, cfg.Passwd); err != nil {
 			die("login failed: %v", err)

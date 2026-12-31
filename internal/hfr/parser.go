@@ -145,38 +145,17 @@ func parseEditPage(doc *goquery.Document) EditInfo {
 	return info
 }
 
-// parseTotalPages extracts the total page count from a topic page
+// parseTotalPages extracts the page count of a topic from its pagination row,
+// where every number is a page of this topic. Nothing else is reliable: links in
+// messages may lead to other topics, and the hidden "page" field of the reply
+// form is the next page.
 func parseTotalPages(doc *goquery.Document) int {
-	// Method 1: hidden input (available when authenticated)
-	if val, exists := doc.Find("input[name=page]").Attr("value"); exists {
-		if n, err := strconv.Atoi(val); err == nil && n > 1 {
-			return n
-		}
-	}
-
-	// Method 2: find max page number from pagination links
-	// HFR pagination uses "Page Suivante" and numbered page links in div.pagepresuiv
 	max := 1
-	doc.Find("div.pagepresuiv a[href], td a[href]").Each(func(i int, s *goquery.Selection) {
-		href, _ := s.Attr("href")
-		// Only match topic pagination: sujet_XXXXX_NNN.htm
-		if !strings.Contains(href, "sujet_") {
-			return
-		}
-		idx := strings.LastIndex(href, "_")
-		if idx == -1 {
-			return
-		}
-		suffix := href[idx+1:]
-		dotIdx := strings.Index(suffix, ".")
-		if dotIdx == -1 {
-			return
-		}
-		if n, err := strconv.Atoi(suffix[:dotIdx]); err == nil && n > max {
+	doc.Find("tr.fondForum2PagesHaut div.left").First().Find("a, b").Each(func(_ int, s *goquery.Selection) {
+		if n, err := strconv.Atoi(strings.TrimSpace(s.Text())); err == nil && n > max {
 			max = n
 		}
 	})
-
 	return max
 }
 

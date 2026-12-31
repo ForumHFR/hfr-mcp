@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"sync"
 
 	"github.com/ForumHFR/hfr-mcp/internal/config"
 	"github.com/ForumHFR/hfr-mcp/internal/hfr"
@@ -21,11 +20,6 @@ func main() {
 
 	cfg := config.Load()
 
-	if cfg.Login == "" || cfg.Passwd == "" {
-		fmt.Fprintln(os.Stderr, "credentials required: set login/passwd in hfr.conf or ~/.config/hfr/config, or HFR_LOGIN/HFR_PASSWD env vars")
-		os.Exit(1)
-	}
-
 	// Create HFR client (login will happen lazily on first tool call)
 	client := hfr.NewClient()
 	client.SetExpectedLogin(cfg.ExpectLogin)
@@ -34,20 +28,21 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Lazy login: only login once, on first tool call
-	var loginOnce sync.Once
-	var loginErr error
-	lazyLogin := func() error {
-		loginOnce.Do(func() {
+	// Without credentials, reads are anonymous and the other tools are refused.
+	login := hfrmcp.LoginFunc(func() error { return hfr.ErrNoCredentials })
+	if cfg.Login == "" || cfg.Passwd == "" {
+		fmt.Fprintln(os.Stderr, "HFR: no credentials, read-only")
+	} else {
+		login = hfrmcp.LazyLogin(func() error {
 			fmt.Fprintln(os.Stderr, "HFR: logging in as", cfg.Login)
-			loginErr = client.Login(cfg.Login, cfg.Passwd)
-			if loginErr != nil {
-				fmt.Fprintln(os.Stderr, "HFR: login failed:", loginErr)
+			err := client.Login(cfg.Login, cfg.Passwd)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "HFR: login failed:", err)
 			} else {
 				fmt.Fprintln(os.Stderr, "HFR: logged in as", cfg.Login)
 			}
+			return err
 		})
-		return loginErr
 	}
 
 	// Create MCP server
@@ -59,8 +54,7 @@ func main() {
 		nil,
 	)
 
-	// Register tools with lazy login
-	hfrmcp.RegisterTools(srv, client, lazyLogin)
+	hfrmcp.RegisterTools(srv, client, login)
 
 	// Run over stdio
 	fmt.Fprintln(os.Stderr, "HFR MCP server starting (stdio)")

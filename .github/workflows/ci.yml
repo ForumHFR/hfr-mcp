@@ -16,6 +16,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go vet ./...
+      - run: go test -race ./...
       - uses: golangci/golangci-lint-action@v7
         with:
           version: v2.11.4
