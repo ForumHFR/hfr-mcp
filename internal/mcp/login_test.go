@@ -17,6 +17,7 @@ func TestLazyLogin(t *testing.T) {
 		"logs in once":                        {[]error{nil}, 3, nil},
 		"retries after a transient failure":   {[]error{network, nil}, 3, nil},
 		"does not retry rejected credentials": {[]error{hfr.ErrInvalidCreds}, 3, hfr.ErrInvalidCreds},
+		"does not retry an unknown refusal":   {[]error{hfr.ErrLoginRefused}, 3, hfr.ErrLoginRefused},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 type LoginFunc func() error
 
 // LazyLogin runs login on the first call only. A failure is tried again on the
-// next call, unless HFR rejected the credentials.
+// next call, unless HFR refused the login.
 func LazyLogin(login func() error) LoginFunc {
 	var mu sync.Mutex
 	var done bool
@@ -21,7 +21,7 @@ func LazyLogin(login func() error) LoginFunc {
 		defer mu.Unlock()
 		if !done {
 			err = login()
-			done = err == nil || errors.Is(err, hfr.ErrInvalidCreds)
+			done = err == nil || hfr.IsLoginRefusal(err)
 		}
 		return err
 	}

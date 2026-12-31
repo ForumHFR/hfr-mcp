@@ -27,6 +27,7 @@ type Client struct {
 	password       string // kept to renew a session HFR no longer accepts
 	authed         bool
 	session        int    // bumped by each successful login
+	refused        error  // set when HFR refused to renew the session
 	userID         string // resolved numeric HFR user id at login ("" if unknown)
 	expectedLogin  string // server-side expected account (HFR_EXPECT_LOGIN)
 	allowUnguarded bool   // HFR_ALLOW_UNGUARDED_WRITES opt-out
@@ -78,6 +79,9 @@ func (c *Client) login(pseudo, password string) error {
 	bare := &http.Client{Transport: c.http.Transport, Timeout: c.http.Timeout}
 	data := url.Values{"pseudo": {pseudo}, "password": {password}}
 	doc, cookies, err := c.post(bare, "/login_validation.php?config=hfr.inc", data)
+	if errors.Is(err, ErrSessionExpired) {
+		return ErrInvalidCreds // the same notice, but no session was sent
+	}
 	if err != nil {
 		return fmt.Errorf("login failed: %w", err)
 	}
@@ -93,7 +97,7 @@ func (c *Client) login(pseudo, password string) error {
 		}
 	}
 	if !found {
-		return &HfrError{Code: "auth", Message: "login failed: md_user cookie not set"}
+		return ErrLoginRefused
 	}
 	u, _ := url.Parse(c.baseURL)
 	c.http.Jar.SetCookies(u, cookies)
@@ -123,7 +127,20 @@ func (c *Client) renewSession(seen int) error {
 	if !c.authed {
 		return ErrSessionExpired
 	}
-	return c.login(c.pseudo, c.password)
+	return c.loginAgain()
+}
+
+// loginAgain renews the session, unless HFR already refused to. The caller
+// holds c.mu.
+func (c *Client) loginAgain() error {
+	if c.refused != nil {
+		return c.refused
+	}
+	err := c.login(c.pseudo, c.password)
+	if IsLoginRefusal(err) {
+		c.refused = err
+	}
+	return err
 }
 
 // fetchProfile loads the authenticated profile page and extracts the
@@ -354,7 +371,7 @@ func (c *Client) authenticatedPost(endpoint string, data url.Values, expect, err
 	if errors.Is(err, ErrSessionExpired) {
 		// HFR refused the session, so nothing was written: renew it, check the
 		// account again, and send once more with the new token.
-		if err := c.login(c.pseudo, c.password); err != nil {
+		if err := c.loginAgain(); err != nil {
 			return Identity{}, fmt.Errorf("session renewal failed: %w", err)
 		}
 		if id, err = c.currentIdentity(); err != nil {

@@ -17,7 +17,8 @@ type sessionServer struct {
 	mu     sync.Mutex
 	logins int
 	valid  bool
-	refuse bool // logins succeed but their sessions are never accepted
+	refuse bool   // logins succeed but their sessions are never accepted
+	deny   string // when set, page answered to every login, without any cookie
 	posted []string
 }
 
@@ -52,6 +53,10 @@ func newSessionServer(t *testing.T) *sessionServer {
 			return
 		}
 		s.logins++
+		if s.deny != "" {
+			_, _ = w.Write([]byte(s.deny))
+			return
+		}
 		s.valid = !s.refuse
 		http.SetCookie(w, &http.Cookie{Name: "md_user", Value: r.FormValue("pseudo"), Path: "/"})
 		http.SetCookie(w, &http.Cookie{Name: "md_id", Value: "1214571", Path: "/"})
@@ -155,5 +160,28 @@ func TestWhoamiAsksHFR(t *testing.T) {
 	s.refuse = true
 	if id, err := c.Whoami(); !errors.Is(err, ErrSessionExpired) {
 		t.Fatalf("identity = %+v, err = %v, want ErrSessionExpired", id, err)
+	}
+}
+
+// Whatever page HFR refuses a login with, the password is not sent again.
+func TestRefusedLoginIsNotRepeated(t *testing.T) {
+	for name, page := range map[string]string{"notice": invalidSessionPage, "unknown page": "<html>nope</html>"} {
+		t.Run(name, func(t *testing.T) {
+			s := newSessionServer(t)
+			c := loggedInClient(t, s)
+			s.expire()
+			s.deny = page
+			for range 3 {
+				if _, err := c.ReadTopic(32, 19, 1); !IsLoginRefusal(err) {
+					t.Fatalf("read: err = %v, want a login refusal", err)
+				}
+				if _, err := c.Reply(32, 19, "hi", "", NotifyKeep); !IsLoginRefusal(err) {
+					t.Fatalf("reply: err = %v, want a login refusal", err)
+				}
+			}
+			if s.logins != 2 || len(s.posted) != 0 {
+				t.Fatalf("logins = %d, want one refused renewal; posts = %v", s.logins, s.posted)
+			}
+		})
 	}
 }
