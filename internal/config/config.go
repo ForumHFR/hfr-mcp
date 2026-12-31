@@ -13,6 +13,7 @@ type Config struct {
 	Passwd         string
 	ExpectLogin    string
 	AllowUnguarded bool
+	BrowserProfile string
 }
 
 // Load reads config from files then overrides with env vars.
@@ -46,6 +47,9 @@ func Load() *Config {
 	if os.Getenv("HFR_ALLOW_UNGUARDED_WRITES") == "1" {
 		cfg.AllowUnguarded = true
 	}
+	if v := os.Getenv("HFR_BROWSER_PROFILE"); v != "" {
+		cfg.BrowserProfile = v
+	}
 
 	return cfg
 }
@@ -77,6 +81,8 @@ func readFile(path string, cfg *Config) bool {
 			cfg.Passwd = v
 		case "expect_login":
 			cfg.ExpectLogin = v
+		case "browser_profile":
+			cfg.BrowserProfile = v
 		}
 	}
 	return true

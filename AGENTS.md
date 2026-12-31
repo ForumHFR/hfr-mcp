@@ -19,7 +19,7 @@ go build ./cmd/hfr/        # CLI
 go build ./...             # tout
 ```
 
-Go 1.25+ (voir `go.mod`). Dépendances clés : `modelcontextprotocol/go-sdk`, `PuerkitoBio/goquery`.
+Go 1.25+ (voir `go.mod`). Dépendances clés : `modelcontextprotocol/go-sdk`, `PuerkitoBio/goquery`, `bogdanfinn/tls-client` (épinglé en 1.16.0 : à partir de 1.17, `go 1.27` est exigé).
 
 ## Vérification avant push
 
@@ -27,7 +27,7 @@ Go 1.25+ (voir `go.mod`). Dépendances clés : `modelcontextprotocol/go-sdk`, `P
 go vet ./...
 golangci-lint run        # golangci-lint v2 (la CI épingle v2.11.4)
 go build ./...
-go test ./...            # pas encore de tests ; en ajouter avec toute nouvelle logique
+go test ./...            # en ajouter avec toute nouvelle logique
 ```
 
 La CI (`.github/workflows/ci.yml`) lance `go vet` + `golangci-lint` v2 + le build des deux binaires sur chaque push et PR. Reproduire localement avant de pousser.
@@ -38,6 +38,7 @@ La CI (`.github/workflows/ci.yml`) lance `go vet` + `golangci-lint` v2 + le buil
 cmd/hfr/main.go            CLI : sous-commandes, parsing des args, --auth
 cmd/hfr-mcp/main.go        Serveur MCP : login lazy, transport stdio
 internal/hfr/client.go     Client HTTP, login, hash_check (anti-CSRF), cookie jar
+internal/hfr/transport.go  Profil navigateur optionnel (tls-client)
 internal/hfr/reader.go     Lecture de topics, mode print, batch concurrent
 internal/hfr/parser.go     Parsing HTML (goquery), nettoyage du contenu
 internal/hfr/post.go       Reply + Edit (détection du first post)
@@ -56,12 +57,13 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 ## Versions et releases
 
 - Branches : `dev` = développement, `master` = releases. Merger `dev` → `master` au moment du bump de version.
-- À chaque version : bumper la constante `Version` dans `internal/hfr/version.go` **et** ajouter une entrée dans `CHANGELOG.md`. Le User-Agent (`hfr-mcp/<Version>`) suit cette constante.
+- À chaque version : bumper la constante `Version` dans `internal/hfr/version.go` **et** ajouter une entrée dans `CHANGELOG.md`. Le User-Agent (`hfr-mcp/<Version>`) suit cette constante, sauf avec `browser_profile=chrome`.
 - Pousser un tag `vX.Y.Z` déclenche `release.yml` : cross-compilation (linux/darwin/windows × amd64/arm64) et publication de la release GitHub.
 
 ## Configuration et authentification (runtime)
 
 - Identifiants HFR : variables d'env `HFR_LOGIN` / `HFR_PASSWD` (prioritaires), sinon `./hfr.conf` puis `~/.config/hfr/config` (format `login=` / `passwd=`).
+- Profil navigateur (opt-in) : `HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`. Empreinte TLS/HTTP2 et User-Agent Chrome, contre le défi Cloudflare. La version de `chromeUA` suit `chromeProfile`.
 - MCP : login *lazy* (connexion au premier appel d'outil), session conservée en mémoire pour la durée du process.
 - Les outils d'écriture (`hfr_reply`, `hfr_edit`, `hfr_mp`, `hfr_create_topic`, `hfr_quote`) exigent l'authentification ; `hfr_read`, `hfr_topics` et `hfr_cats` fonctionnent en anonyme.
 - **Garde-fou d'identité** (#32) : les écritures sont refusées par défaut tant qu'aucun compte attendu n'est déclaré (`HFR_EXPECT_LOGIN` / `expect_login=` côté serveur, `expect` MCP ou `--pseudo` CLI par appel). Comparaison par pseudo (casse ignorée) ou userId ; syntaxe typée `pseudo:` / `id:`. Opt-out historique : `HFR_ALLOW_UNGUARDED_WRITES=1`. `hfr_whoami` / `hfr whoami` expose le compte actif. L'autorité = le cookie `md_user` de session relu juste avant chaque POST.

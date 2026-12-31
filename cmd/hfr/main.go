@@ -34,7 +34,10 @@ Writes are refused unless an expected account is set (--pseudo / expect_login= /
 HFR_EXPECT_LOGIN), or HFR_ALLOW_UNGUARDED_WRITES=1 is exported to opt out.
 
 Config: ./hfr.conf or ~/.config/hfr/config (login=, passwd=, expect_login=)
-Env vars HFR_LOGIN/HFR_PASSWD/HFR_EXPECT_LOGIN override config file.`
+Env vars HFR_LOGIN/HFR_PASSWD/HFR_EXPECT_LOGIN override config file.
+
+browser_profile=chrome (or HFR_BROWSER_PROFILE=chrome) sends requests with a
+Chrome fingerprint and User-Agent. Default: empty, identify as hfr-mcp.`
 
 func main() {
 	if len(os.Args) < 2 {
@@ -75,10 +78,14 @@ loop:
 		auth = true
 	}
 
+	// Loaded for anonymous commands too: the browser profile applies to reads.
+	cfg := config.Load()
 	client := hfr.NewClient()
+	if err := client.SetBrowserProfile(cfg.BrowserProfile); err != nil {
+		die("%v", err)
+	}
 
 	if auth {
-		cfg := config.Load()
 		if cfg.Login == "" || cfg.Passwd == "" {
 			die("credentials required: set login/passwd in hfr.conf or ~/.config/hfr/config, or HFR_LOGIN/HFR_PASSWD env vars")
 		}

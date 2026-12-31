@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Features
+- Optional browser profile (`HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`): Chrome TLS/HTTP2 fingerprint and headers, to get past HFR's Cloudflare challenge. Off by default.
+
+### Fixes
+- HTTP status is now checked: a Cloudflare challenge or a 4xx/5xx answer is an explicit error instead of an empty result or a misleading login failure.
+
+### Infrastructure
+- Dependency: `bogdanfinn/tls-client` 1.16.0 (release binaries roughly double in size).
+
 ## [1.2.0] - 2026-06-14
 
 ### Features
