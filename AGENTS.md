@@ -30,7 +30,7 @@ go build ./...
 go test ./...            # en ajouter avec toute nouvelle logique
 ```
 
-La CI (`.github/workflows/ci.yml`) lance `go vet` + `golangci-lint` v2 + le build des deux binaires sur chaque push et PR. Reproduire localement avant de pousser.
+La CI (`.github/workflows/ci.yml`) lance `go vet` + `go test -race` + `golangci-lint` v2 + le build des deux binaires sur chaque push et PR. Reproduire localement avant de pousser.
 
 ## Structure
 
@@ -64,7 +64,7 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 
 - Identifiants HFR : variables d'env `HFR_LOGIN` / `HFR_PASSWD` (prioritaires), sinon `./hfr.conf` puis `~/.config/hfr/config` (format `login=` / `passwd=`).
 - Profil navigateur (opt-in) : `HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`. Empreinte TLS/HTTP2 et en-têtes Chrome (User-Agent suivi de `hfr-mcp/<Version>`), contre le défi Cloudflare. La version de `chromeUA` suit `chromeProfile`.
-- MCP : login *lazy* (connexion au premier appel d'outil), session conservée en mémoire pour la durée du process.
+- MCP : login *lazy* (connexion au premier appel d'outil), session conservée en mémoire pour la durée du process et renouvelée si HFR la refuse. Sans identifiants, le serveur démarre en lecture seule anonyme.
 - Les outils d'écriture (`hfr_reply`, `hfr_edit`, `hfr_mp`, `hfr_create_topic`, `hfr_quote`) exigent l'authentification ; `hfr_read`, `hfr_topics` et `hfr_cats` fonctionnent en anonyme.
 - **Garde-fou d'identité** (#32) : les écritures sont refusées par défaut tant qu'aucun compte attendu n'est déclaré (`HFR_EXPECT_LOGIN` / `expect_login=` côté serveur, `expect` MCP ou `--pseudo` CLI par appel). Comparaison par pseudo (casse ignorée) ou userId ; syntaxe typée `pseudo:` / `id:`. Opt-out historique : `HFR_ALLOW_UNGUARDED_WRITES=1`. `hfr_whoami` / `hfr whoami` expose le compte actif. L'autorité = le cookie `md_user` de session relu juste avant chaque POST.
 
@@ -78,7 +78,10 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 ## Pièges connus (vérifiés en conditions réelles)
 
 - HFR renvoie un **HTML différent en authentifié vs anonyme** (le contenu lui-même, pas seulement les boutons) — tester les deux modes.
-- `hfr_read` (`forum2.php`) peut servir un snapshot **périmé/caché** ; `hfr_quote` et `hfr_topics` renvoient l'état frais. Pour connaître le `userId` réel derrière un post, `hfr_quote` expose `[quotemsg=post,topic,userId]` (source de vérité, contrairement au libellé d'auteur de `hfr_read`).
+- Nombre de pages d'un sujet : le lire dans la ligne de pagination (`tr.fondForum2PagesHaut`), nulle part ailleurs. Le champ caché `page` du formulaire de réponse vaut la page **suivante**, et les liens des messages peuvent mener à d'autres sujets (#34).
+- `userId` derrière un post : `hfr_quote` expose `[quotemsg=post,topic,userId]` (source de vérité, contrairement au libellé d'auteur de `hfr_read`).
+- Session refusée : HFR répond **200** avec « Identifiants invalides ! », y compris à un login envoyé avec les cookies d'une session morte. Le client se reconnecte une fois, sans ces cookies.
+- Cookies de session : `md_user` (pseudo), `md_id` (userId), `md_passs` (trois s).
 - POST de réponse/édition : HFR exige le token anti-CSRF `hash_check` (récupéré au login). Un POST qui ne renvoie pas **tous** les champs attendus du formulaire peut modifier silencieusement des réglages du sujet (ex. l'abonnement aux notifications e-mail).
 
 ## Documentation utilisateur
