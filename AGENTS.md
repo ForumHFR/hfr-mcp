@@ -81,7 +81,7 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 - Nombre de pages d'un sujet : le lire dans la ligne de pagination (`tr.fondForum2PagesHaut`), nulle part ailleurs. Le champ caché `page` du formulaire de réponse vaut la page **suivante**, et les liens des messages peuvent mener à d'autres sujets (#34).
 - `userId` derrière un post : `hfr_quote` expose `[quotemsg=post,topic,userId]` (source de vérité, contrairement au libellé d'auteur de `hfr_read`).
 - Session refusée : HFR répond **200** avec « Identifiants invalides ! », y compris à un login envoyé avec les cookies d'une session morte. Le client se reconnecte une fois, sans ces cookies.
-- Cookies de session : `md_user` (pseudo), `md_id` (userId), `md_passs` (trois s).
+- Cookies de session : `md_user` (pseudo), `md_id` (userId), `md_passs` (trois s). La valeur de `md_passs` est opaque : sa longueur et son format varient, ne jamais les vérifier.
 - POST de réponse/édition : HFR exige le token anti-CSRF `hash_check` (récupéré au login). Un POST qui ne renvoie pas **tous** les champs attendus du formulaire peut modifier silencieusement des réglages du sujet (ex. l'abonnement aux notifications e-mail).
 
 ## Documentation utilisateur
