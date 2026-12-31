@@ -14,6 +14,7 @@ func (e *HfrError) Error() string {
 
 var (
 	ErrNotAuthenticated    = &HfrError{Code: "auth", Message: "not authenticated"}
+	ErrNoCredentials       = &HfrError{Code: "auth", Message: "credentials required: set login/passwd in hfr.conf or ~/.config/hfr/config, or HFR_LOGIN/HFR_PASSWD env vars"}
 	ErrInvalidCreds        = &HfrError{Code: "auth", Message: "invalid credentials"}
 	ErrSessionExpired      = &HfrError{Code: "auth", Message: "session expired"}
 	ErrNoHashCheck         = &HfrError{Code: "hash", Message: "could not extract hash_check"}

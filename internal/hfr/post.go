@@ -42,7 +42,7 @@ func (c *Client) Reply(cat, postId int, content, expect string, notify NotifyMod
 
 	data := c.baseFormData(strconv.Itoa(cat), content)
 	data.Set("post", strconv.Itoa(postId))
-	data.Set("sujet", c.pseudo)
+	data.Set("sujet", data.Get("pseudo"))
 	data.Set("numreponse", "")
 	data.Set("numrep", "")
 	data.Set("subcat", "")
@@ -148,7 +148,7 @@ func (c *Client) Edit(cat, postId, numreponse int, content, expect string) (Iden
 		data.Set("sujet", info.Subject)
 		data.Set("subcat", info.Subcat)
 	} else {
-		data.Set("sujet", c.pseudo)
+		data.Set("sujet", data.Get("pseudo"))
 		data.Set("subcat", "")
 	}
 	return c.authenticatedPost("/bdd.php?config=hfr.inc", data, expect, "edit")
