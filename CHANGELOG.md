@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.3.1] - 2026-12-31
 
 ### Features
 - The MCP server starts without credentials: reads are anonymous, the other tools return an error (#42).
