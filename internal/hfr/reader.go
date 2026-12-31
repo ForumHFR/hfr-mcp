@@ -27,44 +27,46 @@ func (c *Client) readPage(cat, postId, page int, print bool) (*Topic, error) {
 		return nil, fmt.Errorf("read topic failed: %w", err)
 	}
 
+	posts := parsePosts(doc)
+	if len(posts) == 0 {
+		return nil, &HfrError{Code: "parse", Message: "no message found on this page"}
+	}
 	return &Topic{
 		Cat:        cat,
 		Post:       postId,
 		Page:       page,
 		TotalPages: parseTotalPages(doc),
-		Posts:      parsePosts(doc),
+		Posts:      posts,
 	}, nil
 }
 
 // ReadTopicPrint fetches a topic in print mode (~1000 posts/page, no signatures).
-// Use last=N to keep only the last N posts (0 = all posts).
+// page=0 is the last page. Use last=N to keep only the last N posts (0 = all);
+// with page=0 they are the last N of the topic, read across pages if needed.
 func (c *Client) ReadTopicPrint(cat, postId, page, last int) (*Topic, error) {
-	if page == 0 {
-		// Fetch print page 1 to discover total print pages, then fetch the last
-		first, err := c.readPage(cat, postId, 1, true)
-		if err != nil {
-			return nil, err
-		}
-		if first.TotalPages <= 1 {
-			if last > 0 && len(first.Posts) > last {
-				first.Posts = first.Posts[len(first.Posts)-last:]
-			}
-			return first, nil
-		}
-		topic, err := c.readPage(cat, postId, first.TotalPages, true)
-		if err != nil {
-			return nil, err
-		}
-		topic.TotalPages = first.TotalPages
-		if last > 0 && len(topic.Posts) > last {
-			topic.Posts = topic.Posts[len(topic.Posts)-last:]
-		}
-		return topic, nil
+	fromEnd := page == 0
+	if fromEnd {
+		page = 1 // tells how many print pages there are
 	}
-
 	topic, err := c.readPage(cat, postId, page, true)
 	if err != nil {
 		return nil, err
+	}
+	if fromEnd && topic.TotalPages > 1 {
+		if topic, err = c.readPage(cat, postId, topic.TotalPages, true); err != nil {
+			return nil, err
+		}
+	}
+	for p := topic.Page - 1; fromEnd && p >= 1 && len(topic.Posts) < last; p-- {
+		prev, err := c.readPage(cat, postId, p, true)
+		if err != nil {
+			return nil, err
+		}
+		// HFR repeats the last post of a page at the top of the next one.
+		if prev.Posts[len(prev.Posts)-1].Numreponse == topic.Posts[0].Numreponse {
+			topic.Posts = topic.Posts[1:]
+		}
+		topic.Posts = append(prev.Posts, topic.Posts...)
 	}
 	if last > 0 && len(topic.Posts) > last {
 		topic.Posts = topic.Posts[len(topic.Posts)-last:]
