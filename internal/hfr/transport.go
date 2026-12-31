@@ -17,8 +17,8 @@ var chromeProfile = profiles.Chrome_152
 const chromeUA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
 
 // SetBrowserProfile makes requests look like a desktop browser (TLS and HTTP/2
-// fingerprint, headers) instead of identifying as hfr-mcp. "" keeps the native
-// Go client; "chrome" is the only profile. Init-only, like the other setters.
+// fingerprint, headers). "" keeps the native Go client; "chrome" is the only
+// profile. Init-only, like the other setters.
 func (c *Client) SetBrowserProfile(name string) error {
 	switch strings.ToLower(name) {
 	case "":
@@ -61,7 +61,8 @@ func (t *browserTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 			out.Header.Add(name, v)
 		}
 	}
-	out.Header.Set("User-Agent", chromeUA)
+	// Chrome's User-Agent followed by ours, so HFR can still tell who we are.
+	out.Header.Set("User-Agent", strings.TrimSpace(chromeUA+" "+req.Header.Get("User-Agent")))
 	out.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	out.Header.Set("Accept-Language", "fr-FR,fr;q=0.9")
 

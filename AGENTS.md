@@ -57,13 +57,13 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 ## Versions et releases
 
 - Branches : `dev` = développement, `master` = releases. Merger `dev` → `master` au moment du bump de version.
-- À chaque version : bumper la constante `Version` dans `internal/hfr/version.go` **et** ajouter une entrée dans `CHANGELOG.md`. Le User-Agent (`hfr-mcp/<Version>`) suit cette constante, sauf avec `browser_profile=chrome`.
+- À chaque version : bumper la constante `Version` dans `internal/hfr/version.go` **et** ajouter une entrée dans `CHANGELOG.md`. Le User-Agent (`hfr-mcp/<Version>`) suit cette constante ; avec `browser_profile=chrome`, il est ajouté à la fin du User-Agent de Chrome.
 - Pousser un tag `vX.Y.Z` déclenche `release.yml` : cross-compilation (linux/darwin/windows × amd64/arm64) et publication de la release GitHub.
 
 ## Configuration et authentification (runtime)
 
 - Identifiants HFR : variables d'env `HFR_LOGIN` / `HFR_PASSWD` (prioritaires), sinon `./hfr.conf` puis `~/.config/hfr/config` (format `login=` / `passwd=`).
-- Profil navigateur (opt-in) : `HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`. Empreinte TLS/HTTP2 et User-Agent Chrome, contre le défi Cloudflare. La version de `chromeUA` suit `chromeProfile`.
+- Profil navigateur (opt-in) : `HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`. Empreinte TLS/HTTP2 et en-têtes Chrome (User-Agent suivi de `hfr-mcp/<Version>`), contre le défi Cloudflare. La version de `chromeUA` suit `chromeProfile`.
 - MCP : login *lazy* (connexion au premier appel d'outil), session conservée en mémoire pour la durée du process.
 - Les outils d'écriture (`hfr_reply`, `hfr_edit`, `hfr_mp`, `hfr_create_topic`, `hfr_quote`) exigent l'authentification ; `hfr_read`, `hfr_topics` et `hfr_cats` fonctionnent en anonyme.
 - **Garde-fou d'identité** (#32) : les écritures sont refusées par défaut tant qu'aucun compte attendu n'est déclaré (`HFR_EXPECT_LOGIN` / `expect_login=` côté serveur, `expect` MCP ou `--pseudo` CLI par appel). Comparaison par pseudo (casse ignorée) ou userId ; syntaxe typée `pseudo:` / `id:`. Opt-out historique : `HFR_ALLOW_UNGUARDED_WRITES=1`. `hfr_whoami` / `hfr whoami` expose le compte actif. L'autorité = le cookie `md_user` de session relu juste avant chaque POST.

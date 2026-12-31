@@ -56,8 +56,10 @@ func TestBrowserProfileSendsChromeHeaders(t *testing.T) {
 	if _, err := newBrowserClient(t, srv.URL).doGet(srv.URL); err != nil {
 		t.Fatalf("doGet: %v", err)
 	}
-	if ua := got.Values("User-Agent"); len(ua) != 1 || !strings.Contains(ua[0], "Chrome/") {
-		t.Fatalf("User-Agent = %q, want a single Chrome UA", ua)
+	// Chrome's User-Agent, still naming the real client at the end.
+	ua := got.Values("User-Agent")
+	if len(ua) != 1 || !strings.Contains(ua[0], "Chrome/") || !strings.HasSuffix(ua[0], " hfr-mcp/"+Version) {
+		t.Fatalf("User-Agent = %q, want a single Chrome UA ending in hfr-mcp/%s", ua, Version)
 	}
 	if !strings.HasPrefix(got.Get("Accept"), "text/html") || got.Get("Accept-Language") == "" {
 		t.Fatalf("Accept = %q, Accept-Language = %q", got.Get("Accept"), got.Get("Accept-Language"))

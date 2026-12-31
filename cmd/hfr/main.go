@@ -37,7 +37,7 @@ Config: ./hfr.conf or ~/.config/hfr/config (login=, passwd=, expect_login=)
 Env vars HFR_LOGIN/HFR_PASSWD/HFR_EXPECT_LOGIN override config file.
 
 browser_profile=chrome (or HFR_BROWSER_PROFILE=chrome) sends requests with a
-Chrome fingerprint and User-Agent. Default: empty, identify as hfr-mcp.`
+Chrome fingerprint; the User-Agent keeps the hfr-mcp token. Default: empty.`
 
 func main() {
 	if len(os.Args) < 2 {

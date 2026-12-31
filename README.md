@@ -82,11 +82,11 @@ Pour retrouver le comportement historique (sans garde-fou), exporter `HFR_ALLOW_
 
 ### Profil navigateur (Cloudflare)
 
-Par defaut, le client s'annonce comme `hfr-mcp/<version>`. Quand HFR oppose un defi Cloudflare aux clients hors navigateur, les commandes echouent avec `hfr [cloudflare]`. Le profil `chrome` envoie alors les requetes avec l'empreinte TLS/HTTP2 et le User-Agent de Chrome ([tls-client](https://github.com/bogdanfinn/tls-client)) :
+Par defaut, le client s'annonce comme `hfr-mcp/<version>`. Quand HFR oppose un defi Cloudflare aux clients hors navigateur, les commandes echouent avec `hfr [cloudflare]`. Le profil `chrome` envoie alors les requetes avec l'empreinte TLS/HTTP2 et les en-tetes de Chrome ([tls-client](https://github.com/bogdanfinn/tls-client)) :
 
 - `HFR_BROWSER_PROFILE=chrome` (env), ou `browser_profile=chrome` (fichier de config).
 
-Avec ce profil, le client ne s'identifie plus comme `hfr-mcp` aupres de HFR.
+Le User-Agent reste identifiable : celui de Chrome suivi de `hfr-mcp/<version>`.
 
 ## Utilisation CLI
 
