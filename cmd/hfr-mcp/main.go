@@ -30,6 +30,9 @@ func main() {
 	client := hfr.NewClient()
 	client.SetExpectedLogin(cfg.ExpectLogin)
 	client.SetAllowUnguarded(cfg.AllowUnguarded)
+	if err := client.SetBrowserProfile(cfg.BrowserProfile); err != nil {
+		log.Fatal(err)
+	}
 
 	// Lazy login: only login once, on first tool call
 	var loginOnce sync.Once

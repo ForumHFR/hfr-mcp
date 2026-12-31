@@ -80,6 +80,14 @@ La comparaison se fait sur le pseudo (insensible a la casse) **ou** le userId. S
 
 Pour retrouver le comportement historique (sans garde-fou), exporter `HFR_ALLOW_UNGUARDED_WRITES=1`. `hfr_whoami` / `hfr whoami` affiche le compte actif et le compte attendu.
 
+### Profil navigateur (Cloudflare)
+
+Par defaut, le client s'annonce comme `hfr-mcp/<version>`. Quand HFR oppose un defi Cloudflare aux clients hors navigateur, les commandes echouent avec `hfr [cloudflare]`. Le profil `chrome` envoie alors les requetes avec l'empreinte TLS/HTTP2 et les en-tetes de Chrome ([tls-client](https://github.com/bogdanfinn/tls-client)) :
+
+- `HFR_BROWSER_PROFILE=chrome` (env), ou `browser_profile=chrome` (fichier de config).
+
+Le User-Agent reste identifiable : celui de Chrome suivi de `hfr-mcp/<version>`.
+
 ## Utilisation CLI
 
 ```bash
@@ -156,6 +164,8 @@ Les commandes d'ecriture (`new`, `reply`, `edit`, `mp`) et `quote`/`whoami` exig
 - **Pagination** : `TotalPages` retourne dans chaque reponse pour naviguer sans requetes supplementaires
 
 ## Roadmap
+
+Les numeros ci-dessous sont des jalons prevus. Le contenu des versions publiees est dans le [CHANGELOG](CHANGELOG.md).
 
 ```mermaid
 gantt
@@ -264,6 +274,7 @@ Deux binaires separes : le CLI (`hfr`) et le serveur MCP (`hfr-mcp`) ont des cyc
 
 - [go-sdk/mcp](https://github.com/modelcontextprotocol/go-sdk) — SDK MCP officiel
 - [goquery](https://github.com/PuerkitoBio/goquery) — Parsing HTML
+- [tls-client](https://github.com/bogdanfinn/tls-client) — Profil navigateur optionnel
 
 ## Licence
 

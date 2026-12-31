@@ -226,6 +226,10 @@ func (c *Client) doPost(endpoint string, data url.Values) (*goquery.Document, er
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
+	if err := checkStatus(resp); err != nil {
+		return nil, err
+	}
+
 	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("response parse failed: %w", err)
@@ -248,12 +252,27 @@ func (c *Client) doGet(fullURL string) (*goquery.Document, error) {
 	}
 	defer resp.Body.Close() //nolint:errcheck
 
+	if err := checkStatus(resp); err != nil {
+		return nil, err
+	}
+
 	doc, err := goquery.NewDocumentFromReader(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("response parse failed: %w", err)
 	}
 
 	return doc, nil
+}
+
+// checkStatus rejects responses that carry no forum page to parse.
+func checkStatus(resp *http.Response) error {
+	if resp.Header.Get("cf-mitigated") == "challenge" {
+		return ErrCloudflareChallenge
+	}
+	if resp.StatusCode >= http.StatusBadRequest {
+		return &HfrError{Code: "http", Message: "HFR answered " + resp.Status}
+	}
+	return nil
 }
 
 // authenticatedPost resolves the current identity, enforces the guard, and
