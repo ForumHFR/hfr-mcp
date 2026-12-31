@@ -165,6 +165,8 @@ Les commandes d'ecriture (`new`, `reply`, `edit`, `mp`) et `quote`/`whoami` exig
 
 ## Roadmap
 
+Les numeros ci-dessous sont des jalons prevus. Le contenu des versions publiees est dans le [CHANGELOG](CHANGELOG.md).
+
 ```mermaid
 gantt
     title hfr-mcp roadmap
