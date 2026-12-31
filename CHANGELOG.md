@@ -1,9 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [1.3.0] - 2026-12-31
 
 ### Features
-- Optional browser profile (`HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`): Chrome TLS/HTTP2 fingerprint and headers, to get past HFR's Cloudflare challenge. Off by default.
+- Optional browser profile (`HFR_BROWSER_PROFILE=chrome` / `browser_profile=chrome`): Chrome TLS/HTTP2 fingerprint and headers, to get past HFR's Cloudflare challenge. The User-Agent keeps a trailing `hfr-mcp/<version>` token. Off by default.
 
 ### Fixes
 - HTTP status is now checked: a Cloudflare challenge or a 4xx/5xx answer is an explicit error instead of an empty result or a misleading login failure.
