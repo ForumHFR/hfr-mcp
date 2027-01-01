@@ -26,11 +26,11 @@ func writeServer(t *testing.T, pseudo, userID string, posted *int32) *httptest.S
 	})
 	mux.HandleFunc("/bddpost.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(posted, 1)
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	mux.HandleFunc("/bdd.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(posted, 1)
-		_, _ = w.Write([]byte("Message édité avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Message édité avec succès !</div>`))
 	})
 	return httptest.NewServer(mux)
 }
@@ -111,7 +111,7 @@ func TestEditRefusedOnCookieDriftNoPost(t *testing.T) {
 	})
 	mux.HandleFunc("/bdd.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&posted, 1)
-		_, _ = w.Write([]byte("Message édité avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Message édité avec succès !</div>`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

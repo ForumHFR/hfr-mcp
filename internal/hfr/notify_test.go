@@ -122,7 +122,7 @@ func notifyModeServer(t *testing.T, emailllHTML string, gotPost *url.Values, pos
 		atomic.AddInt32(postCount, 1)
 		_ = r.ParseForm()
 		*gotPost = r.PostForm
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	return httptest.NewServer(mux)
 }

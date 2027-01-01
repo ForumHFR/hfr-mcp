@@ -45,6 +45,21 @@ type MPInput struct {
 	Expect  string `json:"expect,omitempty" jsonschema:"Compte attendu (pseudo, id:NNNN, ou pseudo:nom) ; l'écriture est refusée si la session ne correspond pas"`
 }
 
+type MPListInput struct {
+	Page int `json:"page,omitempty" jsonschema:"Numero de page (defaut 1)"`
+}
+
+type MPReadInput struct {
+	Post int `json:"post" jsonschema:"Numero de la conversation (voir hfr_mp_list)"`
+	Page int `json:"page,omitempty" jsonschema:"Numero de page (defaut 0, la derniere)"`
+}
+
+type MPReplyInput struct {
+	Post    int    `json:"post" jsonschema:"Numero de la conversation (voir hfr_mp_list)"`
+	Content string `json:"content" jsonschema:"Contenu du message en BBCode HFR"`
+	Expect  string `json:"expect,omitempty" jsonschema:"Compte attendu (pseudo, id:NNNN, ou pseudo:nom) ; l'écriture est refusée si la session ne correspond pas"`
+}
+
 type TopicsInput struct {
 	Cat    int `json:"cat" jsonschema:"Numero de categorie HFR"`
 	Subcat int `json:"subcat,omitempty" jsonschema:"Numero de sous-categorie (0 = toutes)"`
@@ -101,8 +116,23 @@ func RegisterTools(srv *mcp.Server, client *hfr.Client, login LoginFunc) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "hfr_mp",
-		Description: "Envoyer un message prive sur HFR.",
+		Description: "Envoyer un nouveau message prive sur HFR (ouvre une conversation). Pour repondre dans une conversation existante : hfr_mp_reply.",
 	}, handleMP(client, login))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "hfr_mp_list",
+		Description: "Lister les conversations privees (MP) du compte : numero, sujet, interlocuteurs (HFR coupe les longues listes de membres), non lu, dernier message. Ne marque rien comme lu.",
+	}, handleMPList(client, login))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "hfr_mp_read",
+		Description: "Lire une conversation privee (MP), derniere page par defaut. Attention : HFR marque alors toute la conversation comme lue, ce que voient aussi les autres membres d'un MP de groupe.",
+	}, handleMPRead(client, login))
+
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "hfr_mp_reply",
+		Description: "Repondre dans une conversation privee (MP) existante. Dans un MP de groupe, tous les membres recoivent la reponse.",
+	}, handleMPReply(client, login))
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "hfr_cats",
@@ -305,6 +335,45 @@ func handleMP(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[MPInput, R
 			return nil, Result{}, fmt.Errorf("mp failed: %w", err)
 		}
 		return nil, Result{Message: fmt.Sprintf("MP envoyé sous %s (userId %s).", id.Pseudo, id.UserID)}, nil
+	}
+}
+
+func handleMPList(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[MPListInput, Result] {
+	return func(ctx context.Context, req *mcp.CallToolRequest, input MPListInput) (*mcp.CallToolResult, Result, error) {
+		if err := login(); err != nil {
+			return nil, Result{}, fmt.Errorf("login failed: %w", err)
+		}
+		list, err := client.ListMPs(input.Page)
+		if err != nil {
+			return nil, Result{}, fmt.Errorf("mp list failed: %w", err)
+		}
+		return nil, Result{Message: list.String()}, nil
+	}
+}
+
+func handleMPRead(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[MPReadInput, Result] {
+	return func(ctx context.Context, req *mcp.CallToolRequest, input MPReadInput) (*mcp.CallToolResult, Result, error) {
+		if err := login(); err != nil {
+			return nil, Result{}, fmt.Errorf("login failed: %w", err)
+		}
+		mp, err := client.ReadMP(input.Post, input.Page)
+		if err != nil {
+			return nil, Result{}, fmt.Errorf("mp read failed: %w", err)
+		}
+		return nil, Result{Message: hfr.FormatMP(mp)}, nil
+	}
+}
+
+func handleMPReply(client *hfr.Client, login LoginFunc) mcp.ToolHandlerFor[MPReplyInput, Result] {
+	return func(ctx context.Context, req *mcp.CallToolRequest, input MPReplyInput) (*mcp.CallToolResult, Result, error) {
+		if err := login(); err != nil {
+			return nil, Result{}, fmt.Errorf("login failed: %w", err)
+		}
+		id, err := client.ReplyMP(input.Post, input.Content, input.Expect)
+		if err != nil {
+			return nil, Result{}, fmt.Errorf("mp reply failed: %w", err)
+		}
+		return nil, Result{Message: fmt.Sprintf("Réponse envoyée dans le MP %d sous %s (userId %s).", input.Post, id.Pseudo, id.UserID)}, nil
 	}
 }
 

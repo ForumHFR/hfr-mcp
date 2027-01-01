@@ -384,7 +384,7 @@ func (c *Client) authenticatedPost(endpoint string, data url.Values, expect, err
 		doc, err = c.doPost(endpoint, data)
 	}
 	if err != nil {
-		return Identity{}, err
+		return Identity{}, unconfirmed(err)
 	}
 	if err := checkPostSuccess(doc, errCode); err != nil {
 		return Identity{}, err
@@ -392,42 +392,55 @@ func (c *Client) authenticatedPost(endpoint string, data url.Values, expect, err
 	return id, nil
 }
 
-// checkPostSuccess validates that a POST was successful by checking for errors then the success marker
-func checkPostSuccess(doc *goquery.Document, errCode string) error {
-	if respErr := checkResponseErrors(doc); respErr != nil {
-		return respErr
+// unconfirmed marks the error of a POST that HFR may have carried out all the
+// same, so that the caller does not blindly send it twice.
+func unconfirmed(err error) error {
+	if errors.Is(err, ErrSessionExpired) || errors.Is(err, ErrCloudflareChallenge) {
+		return err // turned down before reaching the forum
 	}
-
-	body := doc.Text()
-	// HFR uses "posté avec succès" (MP) or "postée avec succès" (reply) or "édité avec succès" (edit)
-	if !strings.Contains(body, "avec succès") {
-		// Truncate body for error context
-		preview := strings.TrimSpace(body)
-		if len(preview) > 500 {
-			preview = preview[:500] + "..."
-		}
-		return &HfrError{Code: errCode, Message: errCode + " may have failed: " + preview}
-	}
-
-	return nil
+	return fmt.Errorf("result unknown, check on HFR before trying again: %w", err)
 }
 
-// checkResponseErrors parses common HFR error messages from a response
-func checkResponseErrors(doc *goquery.Document) error {
-	body := doc.Text()
+// checkPostSuccess validates that a POST was successful by checking for errors then the success marker
+func checkPostSuccess(doc *goquery.Document, errCode string) error {
+	answer := notice(doc)
+	if err := checkResponseErrors(answer); err != nil {
+		return err
+	}
+	// "posté avec succès" (MP, topic), "postée avec succès" (reply) or "édité avec succès" (edit)
+	if strings.Contains(answer, "avec succès") {
+		return nil
+	}
+	if answer != "" {
+		return &HfrError{Code: errCode, Message: "HFR answered: " + answer}
+	}
+	preview := strings.TrimSpace(doc.Text())
+	// The one refusal without a notice: this sentence is the whole answer.
+	if strings.HasPrefix(preview, "Une erreur est survenue lors de l'envoi des données") {
+		return ErrHashRejected
+	}
+	// Truncate body for error context
+	if len(preview) > 500 {
+		preview = preview[:500] + "..."
+	}
+	return unconfirmed(&HfrError{Code: errCode, Message: "no confirmation in the answer: " + preview})
+}
 
+// checkResponseErrors recognizes the common HFR error notices
+func checkResponseErrors(answer string) error {
 	errors := map[string]*HfrError{
 		"Vous n'avez pas les droits pour":                    ErrNoRights,
 		"Afin de prevenir les tentatives de flood":           ErrFloodLimit,
 		"Afin de prévenir les tentatives de flood":           ErrFloodLimit,
 		"Ce sujet est fermé":                                 ErrTopicLocked,
+		"ce sujet a été fermé":                               ErrTopicLocked,
 		"Vous devez être identifié":                          ErrSessionExpired,
 		"Vous devez remplir tous les champs avant de poster": {Code: "post", Message: "content or subject missing"},
 		"Vous devez entrez un destinataire":                  {Code: "post", Message: "recipient missing"},
 	}
 
 	for msg, hfrErr := range errors {
-		if strings.Contains(body, msg) {
+		if strings.Contains(answer, msg) {
 			return hfrErr
 		}
 	}

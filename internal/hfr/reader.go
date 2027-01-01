@@ -4,22 +4,25 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 // readSinglePage fetches and parses one topic page
-func (c *Client) readSinglePage(cat, postId, page int) (*Topic, error) {
+func (c *Client) readSinglePage(cat string, postId, page int) (*Topic, error) {
 	return c.readPage(cat, postId, page, false)
 }
 
 // readPage fetches and parses one topic page, optionally in print mode (~1000 posts/page, no signatures)
-func (c *Client) readPage(cat, postId, page int, print bool) (*Topic, error) {
+func (c *Client) readPage(cat string, postId, page int, print bool) (*Topic, error) {
 	printVal := 0
 	if print {
 		printVal = 1
 	}
-	topicURL := fmt.Sprintf("%s/forum2.php?config=hfr.inc&cat=%d&post=%d&page=%d&p=1&sondage=0&owntopic=0&trash=0&trash_post=0&print=%d&numreponse=0&quote_only=0&new=0&nojs=0",
+	topicURL := fmt.Sprintf("%s/forum2.php?config=hfr.inc&cat=%s&post=%d&page=%d&p=1&sondage=0&owntopic=0&trash=0&trash_post=0&print=%d&numreponse=0&quote_only=0&new=0&nojs=0",
 		c.baseURL, cat, postId, page, printVal)
 
 	doc, err := c.doGet(topicURL)
@@ -29,11 +32,12 @@ func (c *Client) readPage(cat, postId, page int, print bool) (*Topic, error) {
 
 	posts := parsePosts(doc)
 	if len(posts) == 0 {
-		return nil, &HfrError{Code: "parse", Message: "no message found on this page"}
+		return nil, &HfrError{Code: "parse", Message: "no message found on this page" + noticeSuffix(doc)}
 	}
 	return &Topic{
 		Cat:        cat,
 		Post:       postId,
+		Title:      strings.TrimSpace(doc.Find("tr.fondForum2Title h3").First().Text()),
 		Page:       page,
 		TotalPages: parseTotalPages(doc),
 		Posts:      posts,
@@ -43,7 +47,8 @@ func (c *Client) readPage(cat, postId, page int, print bool) (*Topic, error) {
 // ReadTopicPrint fetches a topic in print mode (~1000 posts/page, no signatures).
 // page=0 is the last page. Use last=N to keep only the last N posts (0 = all);
 // with page=0 they are the last N of the topic, read across pages if needed.
-func (c *Client) ReadTopicPrint(cat, postId, page, last int) (*Topic, error) {
+func (c *Client) ReadTopicPrint(catID, postId, page, last int) (*Topic, error) {
+	cat := strconv.Itoa(catID)
 	fromEnd := page == 0
 	if fromEnd {
 		page = 1 // tells how many print pages there are
@@ -76,6 +81,10 @@ func (c *Client) ReadTopicPrint(cat, postId, page, last int) (*Topic, error) {
 
 // ReadTopic fetches a single topic page. Use page=0 for the last page.
 func (c *Client) ReadTopic(cat, postId, page int) (*Topic, error) {
+	return c.readTopic(strconv.Itoa(cat), postId, page)
+}
+
+func (c *Client) readTopic(cat string, postId, page int) (*Topic, error) {
 	if page == 0 {
 		// Fetch page 1 to discover total pages, then fetch the last
 		first, err := c.readSinglePage(cat, postId, 1)
@@ -97,7 +106,8 @@ func (c *Client) ReadTopic(cat, postId, page int) (*Topic, error) {
 
 // ReadTopicRange fetches multiple pages concurrently and returns a single merged Topic.
 // Use from=0 to mean "last page", negative values for relative (e.g. from=-9, to=0 = last 10 pages).
-func (c *Client) ReadTopicRange(cat, postId, from, to int) (*Topic, error) {
+func (c *Client) ReadTopicRange(catID, postId, from, to int) (*Topic, error) {
+	cat := strconv.Itoa(catID)
 	// Resolve total pages if we need relative/last references
 	if from <= 0 || to <= 0 {
 		first, err := c.readSinglePage(cat, postId, 1)
@@ -148,6 +158,7 @@ func (c *Client) ReadTopicRange(cat, postId, from, to int) (*Topic, error) {
 	merged := &Topic{
 		Cat:        cat,
 		Post:       postId,
+		Title:      results[0].Title,
 		Page:       from,
 		TotalPages: results[0].TotalPages,
 	}
@@ -163,10 +174,7 @@ func (c *Client) ListTopics(cat, subcat, page int) (*TopicList, error) {
 	if page < 1 {
 		page = 1
 	}
-	listURL := fmt.Sprintf("%s/forum1.php?config=hfr.inc&cat=%d&subcat=%d&page=%d&sondage=0&owntopic=0&trash=0&trash_post=0&moderation=0&new=0&nojs=0&subcatgroup=0",
-		c.baseURL, cat, subcat, page)
-
-	doc, err := c.doGet(listURL)
+	doc, err := c.listPage(strconv.Itoa(cat), subcat, page)
 	if err != nil {
 		return nil, fmt.Errorf("list topics failed: %w", err)
 	}
@@ -178,6 +186,12 @@ func (c *Client) ListTopics(cat, subcat, page int) (*TopicList, error) {
 		TotalPages: parseListTotalPages(doc),
 		Topics:     parseTopicList(doc),
 	}, nil
+}
+
+// listPage fetches one page of a category listing, or of the inbox
+func (c *Client) listPage(cat string, subcat, page int) (*goquery.Document, error) {
+	return c.doGet(fmt.Sprintf("%s/forum1.php?config=hfr.inc&cat=%s&subcat=%d&page=%d&sondage=0&owntopic=0&trash=0&trash_post=0&moderation=0&new=0&nojs=0&subcatgroup=0",
+		c.baseURL, cat, subcat, page))
 }
 
 // FetchQuote retrieves the BBCode quote for one or more messages via HFR's message.php reply page.

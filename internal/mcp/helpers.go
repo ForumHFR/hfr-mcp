@@ -10,7 +10,7 @@ import (
 // formatTopic converts a Topic to a readable text output
 func formatTopic(topic *hfr.Topic) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "Topic cat=%d post=%d page=%d/%d (%d posts)\n\n",
+	fmt.Fprintf(&sb, "Topic cat=%s post=%d page=%d/%d (%d posts)\n\n",
 		topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
 
 	for _, p := range topic.Posts {
