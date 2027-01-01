@@ -414,8 +414,12 @@ func checkPostSuccess(doc *goquery.Document, errCode string) error {
 	if answer != "" {
 		return &HfrError{Code: errCode, Message: "HFR answered: " + answer}
 	}
-	// Truncate body for error context
 	preview := strings.TrimSpace(doc.Text())
+	// The one refusal without a notice: this sentence is the whole answer.
+	if strings.HasPrefix(preview, "Une erreur est survenue lors de l'envoi des données") {
+		return ErrHashRejected
+	}
+	// Truncate body for error context
 	if len(preview) > 500 {
 		preview = preview[:500] + "..."
 	}

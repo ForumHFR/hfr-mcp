@@ -207,15 +207,16 @@ func TestReplyMPSendsNothing(t *testing.T) {
 		return strings.Replace(mpForm("prive", "101"), `name="`+field+`" value=""`, `name="`+field+`" value="7"`, 1)
 	}
 	tests := map[string]struct{ page, expect, want string }{
-		"without a form":           {noticePage, "", "ne vous est pas destiné"},
-		"to another conversation":  {mpForm("prive", "999"), "", "form"},
-		"to a topic":               {mpForm("13", "101"), "", "form"},
-		"without a token":          {without("hash_check"), "", "form"},
-		"without the subject":      {without("sujet"), "", "form"},
-		"without a message field":  {without("content_form"), "", "form"},
-		"on a form that edits":     {filled("numreponse"), "", "form"},
-		"on a form that quotes":    {filled("numrep"), "", "form"},
-		"as an unexpected account": {mpForm("prive", "101"), "someoneelse", "someoneelse"},
+		"without a form":            {noticePage, "", "ne vous est pas destiné"},
+		"to another conversation":   {mpForm("prive", "999"), "", "form"},
+		"to a topic":                {mpForm("13", "101"), "", "form"},
+		"without a token":           {without("hash_check"), "", "form"},
+		"without the subject":       {without("sujet"), "", "form"},
+		"without a message field":   {without("content_form"), "", "form"},
+		"with another form's field": {without("content_form") + `<form><textarea name="content_form"></textarea></form>`, "", "form"},
+		"on a form that edits":      {filled("numreponse"), "", "form"},
+		"on a form that quotes":     {filled("numrep"), "", "form"},
+		"as an unexpected account":  {mpForm("prive", "101"), "someoneelse", "someoneelse"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -278,6 +279,7 @@ func TestReplyMPOutcome(t *testing.T) {
 		"confirmation outside notices": {answer: page("<p>envoyé avec succès</p>"), says: "check on HFR"},
 		"flood":                        {answer: page(`<div class="hop">Afin de prevenir les tentatives de flood, vous ne pouvez</div>`), is: ErrFloodLimit},
 		"closed":                       {answer: page(`<div class="hop">Désolé ce sujet a été fermé...</div>`), is: ErrTopicLocked},
+		"rejected token":               {answer: page("Une erreur est survenue lors de l'envoi des données"), is: ErrHashRejected},
 		"another notice":               {answer: page(`<div class="hop">Désolé, ce sujet n'existe pas <a>Retour à la page précédente</a></div>`), says: "HFR answered: Désolé, ce sujet n'existe pas"},
 		"server error":                 {answer: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(502) }, says: "check on HFR"},
 		"connection lost":              {answer: func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, says: "check on HFR"},

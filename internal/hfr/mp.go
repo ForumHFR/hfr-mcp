@@ -91,7 +91,7 @@ func isMPReplyForm(doc *goquery.Document, data url.Values, postID int) bool {
 	}
 	return data.Get("cat") == "prive" && data.Get("post") == strconv.Itoa(postID) &&
 		data.Get("numrep") == "" && data.Get("numreponse") == "" &&
-		doc.Find("textarea[name=content_form]").Length() > 0
+		doc.Find(`form[action*="bddpost.php"] textarea[name=content_form]`).Length() > 0
 }
 
 // String lists the conversations as readable text

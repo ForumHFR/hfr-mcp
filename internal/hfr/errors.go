@@ -22,6 +22,7 @@ var (
 	ErrSessionExpired      = &HfrError{Code: "auth", Message: "session expired"}
 	ErrLoginRefused        = &HfrError{Code: "auth", Message: "login refused by HFR: md_user cookie not set"}
 	ErrNoHashCheck         = &HfrError{Code: "hash", Message: "could not extract hash_check"}
+	ErrHashRejected        = &HfrError{Code: "hash", Message: "HFR rejected hash_check, nothing was written"}
 	ErrFloodLimit          = &HfrError{Code: "flood", Message: "flood limit reached"}
 	ErrNoRights            = &HfrError{Code: "rights", Message: "no rights to edit this message"}
 	ErrTopicLocked         = &HfrError{Code: "locked", Message: "topic is locked"}
