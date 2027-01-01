@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.1] - 2027-01-01
+
+### Fixes
+- Messages are read with their line breaks (#51): lines, quotes, lists and lines of code were glued together. Code and `[fixed]` blocks keep their indentation; runs of empty lines are reduced to one.
+- Edit notices ("Message édité par …") are left out of messages, as intended; signatures of several lines are left out entirely.
+
 ## [1.4.0] - 2027-01-01
 
 ### Features
