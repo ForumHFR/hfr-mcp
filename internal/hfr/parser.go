@@ -7,12 +7,13 @@ import (
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
+	"golang.org/x/net/html"
 )
 
 var (
-	reMessageEdited = regexp.MustCompile(`Message édité par .+ le \d{2}-\d{2}-\d{4} à \d{2}:\d{2}:\d{2}`)
-	reMessageCited  = regexp.MustCompile(`Message cité \d+ fois?`)
-	reSignature     = regexp.MustCompile(`(?m)\s*-{15}\n\t\t\t.*$`)
+	reSpaces        = regexp.MustCompile(`[ \t\r\n]+`)
+	reTrailingSpace = regexp.MustCompile(`[ \t]+\n`)
+	reEmptyLines    = regexp.MustCompile(`\n{3,}`)
 )
 
 // preserveReplyFormFields extracts the server-rendered form state from the
@@ -344,9 +345,8 @@ func parsePosts(doc *goquery.Document) []Post {
 			dateText = strings.ReplaceAll(dateText, "\u00a0", " ")
 		}
 
-		// Content: get text from para div, clean noise
 		paraID := "para" + strconv.Itoa(numreponse)
-		content := cleanContent(doc.Find("#" + paraID).Text())
+		content := messageText(doc.Find("#" + paraID))
 
 		posts = append(posts, Post{
 			Numreponse: numreponse,
@@ -359,10 +359,69 @@ func parsePosts(doc *goquery.Document) []Post {
 	return posts
 }
 
-// cleanContent strips noise from post content
-func cleanContent(s string) string {
-	s = reMessageEdited.ReplaceAllString(s, "")
-	s = reMessageCited.ReplaceAllString(s, "")
-	s = reSignature.ReplaceAllString(s, "")
-	return strings.TrimSpace(s)
+// messageText returns the text of a message with its line breaks, without the
+// signature and the edit notice. Runs of empty lines are reduced to one.
+func messageText(message *goquery.Selection) string {
+	var out []byte
+	for _, n := range message.Nodes {
+		out = appendText(out, n, false)
+	}
+	// Only now: until here, non-breaking spaces must not collapse, they indent code.
+	text := strings.ReplaceAll(string(out), "\u00a0", " ")
+	text = reTrailingSpace.ReplaceAllString(text, "\n")
+	text = reEmptyLines.ReplaceAllString(text, "\n\n")
+	return strings.TrimSpace(text)
+}
+
+// appendText appends the text of n, laid out in lines as a browser does. In the
+// HTML of HFR, only <br> and blocks start a line: raw newlines are spaces.
+func appendText(out []byte, n *html.Node, pre bool) []byte {
+	lineStart := func() bool { return len(out) == 0 || out[len(out)-1] == '\n' }
+
+	if n.Type == html.TextNode {
+		if pre {
+			return append(out, n.Data...)
+		}
+		text := reSpaces.ReplaceAllString(n.Data, " ")
+		if lineStart() || out[len(out)-1] == ' ' {
+			text = strings.TrimPrefix(text, " ")
+		}
+		return append(out, text...)
+	}
+
+	block := false
+	switch n.Data {
+	case "br":
+		return append(out, '\n')
+	case "div", "span":
+		if class := nodeClass(n); class == "edited" || class == "signature" {
+			return out
+		}
+		block = n.Data == "div"
+	case "p", "table", "ul", "ol", "li", "pre":
+		block = true
+		pre = pre || n.Data == "pre"
+	}
+
+	if block && !lineStart() {
+		out = append(out, '\n')
+	}
+	start := len(out)
+	for c := n.FirstChild; c != nil; c = c.NextSibling {
+		out = appendText(out, c, pre)
+	}
+	// An empty <li> is an empty line of code.
+	if block && !lineStart() || n.Data == "li" && len(out) == start {
+		out = append(out, '\n')
+	}
+	return out
+}
+
+func nodeClass(n *html.Node) string {
+	for _, a := range n.Attr {
+		if a.Key == "class" {
+			return a.Val
+		}
+	}
+	return ""
 }
