@@ -165,14 +165,19 @@ func maxPage(row *goquery.Selection) int {
 	return max
 }
 
-// noticeSuffix returns the message HFR shows instead of the expected page, ready
-// to be appended to an error, or "".
+// notice returns the message HFR shows instead of a page: the outcome of a POST
+// or the reason of a refusal. "" if there is none.
+func notice(doc *goquery.Document) string {
+	text, _, _ := strings.Cut(doc.Find("div.hop").Text(), "Retour à la page")
+	return strings.Join(strings.Fields(text), " ")
+}
+
+// noticeSuffix returns the notice ready to be appended to an error, or "".
 func noticeSuffix(doc *goquery.Document) string {
-	notice, _, _ := strings.Cut(doc.Find("div.hop").First().Text(), "Retour à la page")
-	if notice = strings.Join(strings.Fields(notice), " "); notice == "" {
-		return ""
+	if n := notice(doc); n != "" {
+		return ": " + n
 	}
-	return ": " + notice
+	return ""
 }
 
 // parseListTotalPages extracts page count from a category listing (liste_sujet-N.htm links)

@@ -23,14 +23,14 @@ Commands:
   edit     <cat> <post> <numreponse> <content|--file path>  Edit a post
   quote    <cat> <post> <numreponse>          Get quote BBCode
   mp       <dest> <subject> <content>         Send a new private message
-  mp list  [page]                             List private conversations
-  mp read  <post> [page|last]                 Read a conversation (default: last page; marks it read)
-  mp reply <post> <content|--file path>       Reply in a conversation
+  mp-list  [page]                             List private conversations
+  mp-read  <post> [page|last]                 Read a conversation (default: last page; marks it read)
+  mp-reply <post> <content|--file path>       Reply in a conversation
   whoami                                      Show the currently logged-in account
   version                                     Show version
 
 Options:
-  --auth             Login before executing. Required for new, reply, edit, quote, mp, whoami.
+  --auth             Login before executing. Required for new, reply, edit, quote, mp*, whoami.
   --pseudo <login>   Refuse to write if the logged-in account differs from <login>.
 
 Writes are refused unless an expected account is set (--pseudo / expect_login= /
@@ -118,6 +118,12 @@ loop:
 		cmdQuote(client, args)
 	case "mp":
 		cmdMP(client, args, pseudo)
+	case "mp-list":
+		cmdMPList(client, args)
+	case "mp-read":
+		cmdMPRead(client, args)
+	case "mp-reply":
+		cmdMPReply(client, args, pseudo)
 	case "whoami":
 		id, err := client.Whoami()
 		if err != nil {
@@ -400,21 +406,8 @@ func cmdQuote(client *hfr.Client, args []string) {
 }
 
 func cmdMP(client *hfr.Client, args []string, expect string) {
-	if len(args) > 0 {
-		switch args[0] {
-		case "list":
-			cmdMPList(client, args[1:])
-			return
-		case "read":
-			cmdMPRead(client, args[1:])
-			return
-		case "reply":
-			cmdMPReply(client, args[1:], expect)
-			return
-		}
-	}
 	if len(args) < 3 {
-		die("usage: hfr mp <dest> <subject> <content>, or hfr mp list|read|reply")
+		die("usage: hfr mp <dest> <subject> <content>")
 	}
 	dest := args[0]
 	subject := args[1]
@@ -433,14 +426,14 @@ func cmdMPList(client *hfr.Client, args []string) {
 	}
 	list, err := client.ListMPs(page)
 	if err != nil {
-		die("mp list failed: %v", err)
+		die("mp-list failed: %v", err)
 	}
 	fmt.Print(list)
 }
 
 func cmdMPRead(client *hfr.Client, args []string) {
 	if len(args) < 1 {
-		die("usage: hfr mp read <post> [page|last]")
+		die("usage: hfr mp-read <post> [page|last]")
 	}
 	post := mustInt(args[0], "post")
 	page := 0
@@ -449,19 +442,19 @@ func cmdMPRead(client *hfr.Client, args []string) {
 	}
 	mp, err := client.ReadMP(post, page)
 	if err != nil {
-		die("mp read failed: %v", err)
+		die("mp-read failed: %v", err)
 	}
 	fmt.Print(hfr.FormatMP(mp))
 }
 
 func cmdMPReply(client *hfr.Client, args []string, expect string) {
 	if len(args) < 2 {
-		die("usage: hfr mp reply <post> <content|--file path>")
+		die("usage: hfr mp-reply <post> <content|--file path>")
 	}
 	post := mustInt(args[0], "post")
 	id, err := client.ReplyMP(post, readContent(args[1:]), expect)
 	if err != nil {
-		die("mp reply failed: %v", err)
+		die("mp-reply failed: %v", err)
 	}
 	fmt.Printf("Reply sent in MP %d (as %s / userId %s).\n", post, id.Pseudo, id.UserID)
 }

@@ -74,7 +74,7 @@ func newSessionServer(t *testing.T) *sessionServer {
 	})
 	mux.HandleFunc("/bddpost.php", guarded(func(w http.ResponseWriter, r *http.Request) {
 		s.posted = append(s.posted, r.FormValue("hash_check"))
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	}))
 	s.Server = httptest.NewServer(mux)
 	t.Cleanup(s.Close)

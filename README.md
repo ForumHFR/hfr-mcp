@@ -18,9 +18,9 @@ Lire des topics, poster des reponses, editer des messages, citer, lire et envoye
 | Citer un message | `hfr_quote` | `hfr quote <cat> <post> <numreponse>` |
 | Multiquote | `hfr_quote` (numreponses) | `hfr quote <cat> <post> <n1> <n2> ...` |
 | Envoyer un nouveau MP | `hfr_mp` | `hfr mp <dest> <subject> <content>` |
-| Lister ses MPs | `hfr_mp_list` | `hfr mp list [page]` |
-| Lire un MP | `hfr_mp_read` | `hfr mp read <post> [page]` |
-| Repondre dans un MP | `hfr_mp_reply` | `hfr mp reply <post> <content>` |
+| Lister ses MPs | `hfr_mp_list` | `hfr mp-list [page]` |
+| Lire un MP | `hfr_mp_read` | `hfr mp-read <post> [page]` |
+| Repondre dans un MP | `hfr_mp_reply` | `hfr mp-reply <post> <content>` |
 | Compte actif | `hfr_whoami` | `hfr whoami` |
 | Version | — | `hfr version` / `hfr-mcp --version` |
 
@@ -139,9 +139,9 @@ hfr edit 13 120036 74497677 "contenu modifie"
 hfr mp pseudo "Sujet" "Corps du message"
 
 # Lister ses conversations, en lire une (derniere page par defaut), y repondre
-hfr mp list
-hfr mp read 1234567
-hfr mp reply 1234567 "Corps de la reponse"
+hfr mp-list
+hfr mp-read 1234567
+hfr mp-reply 1234567 "Corps de la reponse"
 
 # Verifier le compte actif
 hfr whoami
@@ -150,7 +150,7 @@ hfr whoami
 hfr --pseudo xatelitte reply 13 120036 "Hello"
 ```
 
-Les commandes d'ecriture (`new`, `reply`, `edit`, `mp`) et `quote`/`whoami` exigent l'authentification (automatique). `read`, `print`, `topics` et `cats` fonctionnent en anonyme par defaut, `--auth` pour se connecter. Les ecritures appliquent le garde-fou d'identite (voir [Garde-fou d'identite](#garde-fou-didentite)).
+Les commandes d'ecriture (`new`, `reply`, `edit`, `mp`, `mp-reply`) et `quote`/`whoami`/`mp-list`/`mp-read` exigent l'authentification (automatique). `read`, `print`, `topics` et `cats` fonctionnent en anonyme par defaut, `--auth` pour se connecter. Les ecritures appliquent le garde-fou d'identite (voir [Garde-fou d'identite](#garde-fou-didentite)).
 
 ## Outils MCP
 
@@ -164,7 +164,7 @@ Les commandes d'ecriture (`new`, `reply`, `edit`, `mp`) et `quote`/`whoami` exig
 | `hfr_edit` | Editer un post existant (detecte le first post, preserve le sujet). Param `expect` |
 | `hfr_quote` | Citer un ou plusieurs messages (`numreponse` ou `numreponses[]`) |
 | `hfr_mp` | Envoyer un nouveau message prive. Param `expect` pour le garde-fou d'identite |
-| `hfr_mp_list` | Lister les conversations privees : numero, sujet, interlocuteurs, non lu, dernier message. Ne marque rien comme lu |
+| `hfr_mp_list` | Lister les conversations privees : numero, sujet, interlocuteurs (HFR coupe les longues listes de membres), non lu, dernier message. Ne marque rien comme lu |
 | `hfr_mp_read` | Lire une conversation privee, derniere page par defaut. HFR marque alors toute la conversation comme lue, ce que voient aussi les membres d'un MP de groupe |
 | `hfr_mp_reply` | Repondre dans une conversation privee existante. Param `expect` |
 | `hfr_whoami` | Afficher le compte actif (pseudo + userId) et le compte attendu |

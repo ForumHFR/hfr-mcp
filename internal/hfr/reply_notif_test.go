@@ -44,7 +44,7 @@ func replyNotifyServer(t *testing.T, pseudo, userID, notifyName, notifyVal strin
 		atomic.AddInt32(postCount, 1)
 		_ = r.ParseForm()
 		*gotPost = r.PostForm
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	return httptest.NewServer(mux)
 }
@@ -170,7 +170,7 @@ func TestReplyPreserveCookieDriftBlocked(t *testing.T) {
 	})
 	mux.HandleFunc("/bddpost.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&postCount, 1)
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -216,7 +216,7 @@ func TestReplyCookieDriftBlockedIdConstraint(t *testing.T) {
 	})
 	mux.HandleFunc("/bddpost.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&postCount, 1)
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -255,7 +255,7 @@ func TestReplyFallsBackWhenFormGetFails(t *testing.T) {
 	})
 	mux.HandleFunc("/bddpost.php", func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&postCount, 1)
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
@@ -304,7 +304,7 @@ func TestReplyClientFieldsWinOverPreserved(t *testing.T) {
 		atomic.AddInt32(&postCount, 1)
 		_ = r.ParseForm()
 		gotPost = r.PostForm
-		_, _ = w.Write([]byte("Votre message a été posté avec succès"))
+		_, _ = w.Write([]byte(`<div class="hop">Votre message a été posté avec succès !</div>`))
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()

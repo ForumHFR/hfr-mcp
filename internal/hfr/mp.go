@@ -2,8 +2,11 @@ package hfr
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 // SendMP sends a private message
@@ -69,12 +72,26 @@ func (c *Client) ReplyMP(postID int, content, expect string) (Identity, error) {
 		return Identity{}, fmt.Errorf("reply form fetch failed: %w", err)
 	}
 	data := preserveReplyFormFields(doc)
-	if data.Get("cat") != "prive" || data.Get("post") != strconv.Itoa(postID) {
-		return Identity{}, &HfrError{Code: "mp", Message: "no reply form for this conversation" + noticeSuffix(doc)}
+	if !isMPReplyForm(doc, data, postID) {
+		return Identity{}, &HfrError{Code: "mp", Message: "no usable reply form for this conversation" + noticeSuffix(doc)}
 	}
 	data.Set("content_form", content)
 	data.Set("submit", "Valider votre message")
 	return c.authenticatedPost("/bddpost.php?config=hfr.inc", data, expect, "mp")
+}
+
+// isMPReplyForm reports whether data, read from doc, is a complete form for a
+// plain reply in conversation postID. numrep would make it a quote, numreponse
+// an edit.
+func isMPReplyForm(doc *goquery.Document, data url.Values, postID int) bool {
+	for _, field := range []string{"hash_check", "sujet", "pseudo", "verifrequet"} {
+		if data.Get(field) == "" {
+			return false
+		}
+	}
+	return data.Get("cat") == "prive" && data.Get("post") == strconv.Itoa(postID) &&
+		data.Get("numrep") == "" && data.Get("numreponse") == "" &&
+		doc.Find("textarea[name=content_form]").Length() > 0
 }
 
 // String lists the conversations as readable text

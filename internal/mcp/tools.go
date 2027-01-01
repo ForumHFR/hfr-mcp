@@ -121,7 +121,7 @@ func RegisterTools(srv *mcp.Server, client *hfr.Client, login LoginFunc) {
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "hfr_mp_list",
-		Description: "Lister les conversations privees (MP) du compte : numero, sujet, interlocuteurs, non lu, dernier message. Ne marque rien comme lu.",
+		Description: "Lister les conversations privees (MP) du compte : numero, sujet, interlocuteurs (HFR coupe les longues listes de membres), non lu, dernier message. Ne marque rien comme lu.",
 	}, handleMPList(client, login))
 
 	mcp.AddTool(srv, &mcp.Tool{

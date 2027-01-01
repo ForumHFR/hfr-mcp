@@ -85,6 +85,7 @@ Les structs d'entrée MCP portent des tags `jsonschema` : le SDK en dérive le s
 - POST de réponse/édition : HFR exige le token anti-CSRF `hash_check` (récupéré au login). Un POST qui ne renvoie pas **tous** les champs attendus du formulaire peut modifier silencieusement des réglages du sujet (ex. l'abonnement aux notifications e-mail).
 - MP (`cat=prive`) : lire n'importe quelle page (`forum2.php`) marque toute la conversation comme lue ; la liste (`forum1.php`) et le formulaire de réponse (`message.php`) ne changent rien. Après une réponse, HFR présente la conversation comme non lue à son propre auteur.
 - Liste des MP : « non lu » = icône `closedbp.gif`. Le libellé rouge `[non lu]` parle des *autres* membres.
+- Issue d'une écriture : HFR répond **200** même à un refus, avec un avis dans `div.hop` (« … avec succès ! » ou le motif du refus). Ne lire que cet avis. Sans avis, le résultat est inconnu : ne pas renvoyer à l'aveugle.
 - Réponse à un MP : renvoyer tel quel le formulaire de `message.php`. Son `sujet` est le titre de la conversation, et le créateur d'un MP de groupe y reçoit la liste des membres (`newdest`).
 
 ## Documentation utilisateur

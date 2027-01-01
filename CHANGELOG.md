@@ -3,11 +3,12 @@
 ## [1.4.0] - 2027-01-01
 
 ### Features
-- Private conversations (#15): `hfr_mp_list` / `hfr mp list` lists them with their unread state, `hfr_mp_read` / `hfr mp read` reads one (last page by default), `hfr_mp_reply` / `hfr mp reply` replies in one. Replies go through the account guard. Reading marks the conversation as read; listing and replying do not.
+- Private conversations (#15): `hfr_mp_list` / `hfr mp-list` lists them with their unread state, `hfr_mp_read` / `hfr mp-read` reads one (last page by default), `hfr_mp_reply` / `hfr mp-reply` replies in one. Replies go through the account guard. Reading marks the conversation as read; listing and replying do not.
 
-### Changes
-- `hfr mp list`, `read` and `reply` are now subcommands: the CLI can no longer send a new MP to an account with one of these three names.
-- When HFR shows a notice instead of a topic, the error quotes it.
+### Fixes
+- The outcome of every write is read from HFR's notice only, not from the whole page.
+- A write whose answer is lost or carries no notice says that the result is unknown and has to be checked on HFR, instead of a plain failure that invites sending it twice.
+- The notice of a closed topic is recognized, and any other notice from HFR is quoted in the error.
 
 ## [1.3.1] - 2026-12-31
 
