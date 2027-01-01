@@ -67,6 +67,9 @@ func TestPostContent(t *testing.T) {
 		"fixed": {
 			`<table class="fixed"><tr class="none"><td><p>a &nbsp; b<br />&nbsp;&nbsp;c<br /></p></td></tr></table>&nbsp;<p>suite` + end,
 			"a   b\n  c\n\nsuite"},
+		"indentation of the first line": {
+			`<table class="fixed"><tr class="none"><td><p>&nbsp; a<br />b</p></td></tr></table>`,
+			"  a\nb"},
 		"spoiler": {
 			`<div class="container"><table class="spoiler"><tr class="none"><td><b class="s1Topic">Spoiler :</b><br /><br /><div class="Topic masque"><p>un<br />deux</p></div></td></tr></table></div>`,
 			"Spoiler :\n\nun\ndeux"},

@@ -370,7 +370,7 @@ func messageText(message *goquery.Selection) string {
 	text := strings.ReplaceAll(string(out), "\u00a0", " ")
 	text = reTrailingSpace.ReplaceAllString(text, "\n")
 	text = reEmptyLines.ReplaceAllString(text, "\n\n")
-	return strings.TrimSpace(text)
+	return strings.TrimRight(strings.TrimLeft(text, "\n"), " \t\n")
 }
 
 // appendText appends the text of n, laid out in lines as a browser does. In the

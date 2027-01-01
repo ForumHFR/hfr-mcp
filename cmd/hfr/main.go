@@ -232,7 +232,7 @@ func cmdRead(client *hfr.Client, args []string) {
 
 	_, _ = fmt.Fprintf(out, "Topic cat=%s post=%d page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
 	for _, p := range topic.Posts {
-		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, strings.TrimSpace(p.Content))
+		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, p.Content)
 	}
 }
 
@@ -267,7 +267,7 @@ func cmdPrint(client *hfr.Client, args []string) {
 
 	_, _ = fmt.Fprintf(out, "Topic cat=%s post=%d print_page=%d/%d (%d posts)\n\n", topic.Cat, topic.Post, topic.Page, topic.TotalPages, len(topic.Posts))
 	for _, p := range topic.Posts {
-		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, strings.TrimSpace(p.Content))
+		_, _ = fmt.Fprintf(out, "--- #%d | %s | %s ---\n%s\n\n", p.Numreponse, p.Author, p.Date, p.Content)
 	}
 }
 
